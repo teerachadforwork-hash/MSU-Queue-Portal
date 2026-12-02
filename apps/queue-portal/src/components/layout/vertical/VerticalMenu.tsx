@@ -1,0 +1,34 @@
+import { useTheme } from '@mui/material/styles'
+
+import { Menu, MenuItem, MenuSection } from '@menu/vertical-menu'
+import useVerticalNav from '@menu/hooks/useVerticalNav'
+import menuItemStyles from '@core/styles/vertical/menuItemStyles'
+import menuSectionStyles from '@core/styles/vertical/menuSectionStyles'
+import { usePortal } from '@/components/portal/ShellContext'
+
+export default function VerticalMenu({
+  scrollMenu
+}: {
+  scrollMenu: (container: React.UIEvent<HTMLDivElement>, perfect: boolean) => void
+}) {
+  const nav = useVerticalNav(),
+    theme = useTheme(),
+    { groups } = usePortal()
+
+  
+return (
+    <div className='bs-full overflow-y-auto overflow-x-hidden' onScroll={e => scrollMenu(e, false)}>
+      <Menu menuItemStyles={menuItemStyles(nav, theme)} menuSectionStyles={menuSectionStyles(nav, theme)}>
+        {groups.map(group => (
+          <MenuSection key={group.name} label={group.name}>
+            {group.items.map(([href, label, icon]) => (
+              <MenuItem key={href} href={href} exactMatch icon={<i className={'ri-' + icon + '-line'} />}>
+                {label}
+              </MenuItem>
+            ))}
+          </MenuSection>
+        ))}
+      </Menu>
+    </div>
+  )
+}

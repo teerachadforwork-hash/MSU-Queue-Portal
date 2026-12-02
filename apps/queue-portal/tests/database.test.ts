@@ -1,0 +1,224 @@
+import { randomUUID } from 'node:crypto'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { pool, rows } from '../src/server/db'
+import { one, ticketList } from '../src/server/query'
+import { submit, updateTicket } from '../src/server/workflow'
+import { manage } from '../src/server/management'
+import { fiscalPeriod } from '../src/domain/model'
+import type { Person, Ticket } from '../src/domain/model'
+
+test('PostgreSQL workflow, scoped filters, permissions and history in a rolled-back fixture', async () => {
+  const url = new URL(process.env.DATABASE_URL ?? 'http://invalid')
+
+  assert.equal(url.hostname, '127.0.0.1')
+  assert.equal(url.username, 'portal_dev')
+  const db = await pool().connect()
+
+  const form = (data: Record<string, string>) => {
+    const f = new FormData()
+
+    Object.entries(data).forEach(([k, v]) => f.set(k, v))
+    
+return f
+  }
+
+  try {
+    await db.query('BEGIN')
+    await db.query('SELECT pg_advisory_xact_lock(70620501)')
+
+    const people = await rows<Person>(
+      "SELECT d.*,f.name faculty_name,o.name department_name FROM directory d JOIN master f ON f.id=faculty AND f.kind='faculty' JOIN master o ON o.id=department AND o.kind='department'",
+      [],
+      db
+    )
+
+    const person = (id: string) => people.find(p => p.id === id)!
+
+    const u = person('TEST-U01'),
+      admin = person('TEST-A01'),
+      manager = person('TEST-M01')
+
+    await db.query(
+      "INSERT INTO directory SELECT 'QA-STAFF',name,department,faculty,email,phone,role,permissions,active,available FROM directory WHERE id=$1",
+      [admin.id]
+    )
+    const staff = { ...admin, id: 'QA-STAFF' }
+
+    await db.query("INSERT INTO service(id,name,group_id,active,categories) VALUES('QA-S','QA','S1',true,'{C02}')")
+    await db.query("INSERT INTO assignment VALUES('QA-STAFF','QA-S',true)")
+
+    const f = form({
+      key: randomUUID(),
+      service: 'QA-S',
+      category: 'C02',
+      subject: 'ขอคำแนะนำ',
+      description: 'รายละเอียดตัวอย่าง'
+    })
+
+    const first = await submit(db, u, f)
+
+    assert.equal(await submit(db, u, f), first)
+    f.set('subject', 'ระบบล่ม')
+    f.set('key', randomUUID())
+    const second = await submit(db, u, f)
+    const fetchOne = async (id: string) => (await one(u, 'personal', id, db))!
+
+    assert.equal((await fetchOne(first)).position, 2)
+    assert.equal((await fetchOne(second)).position, 1)
+    assert.equal(await one(person('TEST-U02'), 'personal', first, db), undefined)
+    assert.equal(await one(admin, 'admin', first, db), undefined)
+
+    const filtered = await ticketList(
+      staff,
+      'admin',
+      'queue',
+      { priority: 'LOW', service: 'QA-S', minQueue: '2', maxQueue: '2', sort: 'oldest' },
+      false,
+      db
+    )
+
+    assert.deepEqual(
+      filtered.items.map(x => [x.id, x.position]),
+      [[first, 2]]
+    )
+
+    const change = async (
+      p: Person,
+      view: 'admin' | 'personal',
+      r: Ticket,
+      op: string,
+      extra: Record<string, string> = {}
+    ) => updateTicket(db, p, view, r.id, form({ version: String(r.version), op, ...extra }))
+
+    await assert.rejects(change(staff, 'admin', await fetchOne(first), 'ACCEPTED'))
+    await assert.rejects(change(staff, 'admin', await fetchOne(second), 'OUT_OF_SCOPE'))
+    await change(staff, 'admin', await fetchOne(second), 'OUT_OF_SCOPE', { note: 'นอกขอบเขตทดสอบ' })
+    assert.equal((await fetchOne(second)).position, null)
+    assert.equal((await fetchOne(first)).position, 1)
+    await change(u, 'personal', await fetchOne(first), 'edit', {
+      category: 'C02',
+      subject: 'ข้อมูลผิดพลาด',
+      description: 'ตรวจสอบ'
+    })
+    assert.equal((await fetchOne(first)).priority, 'MEDIUM')
+    await assert.rejects(manage(db, staff, 'staff', form({ op: 'person', id: 'QA-STAFF' })))
+    await assert.rejects(
+      manage(db, manager, 'staff', form({ op: 'assignment', id: 'QA-STAFF', service: 'QA-S', mode: 'remove' }))
+    )
+    const before = await fetchOne(first)
+
+    await change(staff, 'admin', before, 'ACCEPTED')
+    await assert.rejects(change(staff, 'admin', before, 'ACCEPTED'))
+    await assert.rejects(change(u, 'personal', await fetchOne(first), 'CANCELLED'))
+    await change(staff, 'admin', await fetchOne(first), 'IN_PROGRESS')
+    await change(staff, 'admin', await fetchOne(first), 'pause', { note: 'เหตุทดสอบ' })
+    await change(staff, 'admin', await fetchOne(first), 'resume')
+    await change(staff, 'admin', await fetchOne(first), 'extend', { note: 'ตรวจสอบเพิ่มเติม', hours: '2' })
+    await change(manager, 'admin', await fetchOne(first), 'approve')
+    await change(staff, 'admin', await fetchOne(first), 'followup', { date: '2027-01-05', note: 'ตรวจแล้ว' })
+    await assert.rejects(change(staff, 'admin', await fetchOne(first), 'COMPLETED'))
+    await change(staff, 'admin', await fetchOne(first), 'COMPLETED', { note: 'แก้ไขสำเร็จ' })
+    await change(u, 'personal', await fetchOne(first), 'ack')
+    await change(staff, 'admin', await fetchOne(first), 'IN_PROGRESS', { note: 'แก้ไขการปิดผิด' })
+    assert.equal((await fetchOne(first)).acknowledged, null)
+    f.set('key', randomUUID())
+    f.set('original', second)
+    const third = await submit(db, u, f)
+
+    await change(u, 'personal', await fetchOne(third), 'CANCELLED')
+    assert.equal((await fetchOne(third)).original, second)
+
+    const priorFiscal = fiscalPeriod(new Date()).year - 1
+
+    await db.query(
+      `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline)
+       VALUES('QA-CARRY',gen_random_uuid(),$1,$2,'QA-S','C02','งานข้ามปีทดสอบ','รายละเอียด',now()-interval '120 days',$3,4,'LOW','PENDING',$4,$5,'G3',$6,$7,$8,now()+interval '8 hours')`,
+      [u.id, staff.id, priorFiscal, u.faculty, u.faculty_name, u.department, u.department_name, u.name]
+    )
+
+    const carry = await ticketList(manager, 'admin', 'queue', { carry: 'yes' }, false, db)
+
+    assert.ok(carry.total > 0)
+
+    const [hours] = await rows<{ n: string }>(
+      "SELECT business_hours_between('2026-12-04 16:00+07','2026-12-07 09:00+07') n",
+      [],
+      db
+    )
+
+    assert.equal(Number(hours.n), 2)
+    await manage(db, manager, 'staff', form({ op: 'assignment', id: 'TEST-A02', service: 'QA-S', mode: 'backup' }))
+    assert.equal((await rows('SELECT * FROM assignment WHERE service=$1', ['QA-S'], db)).length, 2)
+
+    const createForm = form({
+      op: 'personCreate',
+      id: 'QA-NEW-STAFF',
+      name: 'เจ้าหน้าที่ ทดสอบเพิ่มใหม่',
+      faculty: 'F17',
+      department: 'D2',
+      email: 'newstaff@example.invalid',
+      phone: '043-000-9999',
+      role: 'ADMIN',
+      active: 'on',
+      available: 'on',
+      syncAssignments: '1'
+    })
+
+    createForm.append('assignments', 'QA-S:primary')
+    createForm.append('assignments', 'SVC-1:backup')
+    await manage(db, manager, 'staff', createForm)
+
+    const createdAssignments = await rows<{ service: string; primary_staff: boolean }>(
+      'SELECT service,primary_staff FROM assignment WHERE staff=$1 ORDER BY service',
+      ['QA-NEW-STAFF'],
+      db
+    )
+
+    assert.deepEqual(createdAssignments, [
+      { service: 'QA-S', primary_staff: true },
+      { service: 'SVC-1', primary_staff: false }
+    ])
+
+    const editForm = form({
+      op: 'person',
+      id: 'QA-NEW-STAFF',
+      name: 'เจ้าหน้าที่ แก้ไขแล้ว',
+      faculty: 'F17',
+      department: 'D2',
+      email: 'edited@example.invalid',
+      phone: '043-111-2222',
+      role: 'ADMIN',
+      active: 'on',
+      available: 'on',
+      syncAssignments: '1'
+    })
+
+    editForm.append('assignments', 'QA-S:backup')
+    editForm.append('assignments', 'SVC-1:primary')
+    editForm.append('assignments', 'SVC-2:primary')
+    await manage(db, manager, 'staff', editForm)
+
+    const updatedAssignments = await rows<{ service: string; primary_staff: boolean }>(
+      'SELECT service,primary_staff FROM assignment WHERE staff=$1 ORDER BY service',
+      ['QA-NEW-STAFF'],
+      db
+    )
+
+    assert.deepEqual(updatedAssignments, [
+      { service: 'QA-S', primary_staff: false },
+      { service: 'SVC-1', primary_staff: true },
+      { service: 'SVC-2', primary_staff: true }
+    ])
+
+    await assert.rejects(manage(db, manager, 'staff', form({ op: 'personDelete', id: manager.id })))
+    await assert.rejects(manage(db, manager, 'staff', form({ op: 'personDelete', id: 'QA-STAFF' })))
+    await manage(db, manager, 'staff', form({ op: 'personDelete', id: 'QA-NEW-STAFF' }))
+    assert.equal((await rows('SELECT id FROM directory WHERE id=$1', ['QA-NEW-STAFF'], db)).length, 0)
+  } finally {
+    await db.query('ROLLBACK')
+    db.release()
+    await pool().end()
+  }
+})

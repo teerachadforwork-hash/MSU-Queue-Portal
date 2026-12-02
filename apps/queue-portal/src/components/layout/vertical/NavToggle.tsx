@@ -1,0 +1,15 @@
+'use client'
+import IconButton from '@mui/material/IconButton'
+
+import useVerticalNav from '@menu/hooks/useVerticalNav'
+
+export default function NavToggle() {
+  const { toggleVerticalNav, isBreakpointReached } = useVerticalNav()
+
+  
+return isBreakpointReached ? (
+    <IconButton aria-label='เปิดเมนูหลัก' onClick={() => toggleVerticalNav()}>
+      <i className='ri-menu-line' />
+    </IconButton>
+  ) : null
+}

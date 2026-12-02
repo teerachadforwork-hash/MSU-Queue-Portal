@@ -1,0 +1,91 @@
+.report {
+  color: var(--mui-palette-text-primary);
+  gap: clamp(20px, 3vw, 36px);
+}
+.report :global(.page-title),
+.report :global(.eyebrow) {
+  color: var(--mui-palette-text-primary);
+}
+:global(.report-chart) {
+  min-width: 0;
+  height: 100%;
+  padding: clamp(16px, 2vw, 26px);
+}
+:global(.report-legend) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  color: var(--mui-palette-text-primary);
+  font-size: 0.88rem;
+}
+:global(.report-legend i) {
+  display: inline-block;
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  margin-inline-end: 8px;
+}
+:global(.report-legend strong) {
+  white-space: nowrap;
+}
+:global(.report-values) {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.85rem;
+}
+:global(.report-values summary) {
+  width: fit-content;
+}
+:global(.report-values table) {
+  border-collapse: collapse;
+  width: 100%;
+}
+:global(.report-values th),
+:global(.report-values td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--mui-palette-divider);
+  text-align: start;
+}
+:global(.report-values a),
+.report :global(.report-detail) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report :global(.table-scroll th),
+:global(.report-values .table-scroll th) {
+  background: var(--mui-palette-background-default);
+  color: var(--mui-palette-text-primary);
+}
+.report :global(.report-col-filter) {
+  display: block;
+  max-width: 150px;
+  color: var(--mui-palette-text-primary);
+  background: var(--mui-palette-background-paper);
+  border: 1px solid var(--mui-palette-divider);
+  border-radius: 4px;
+  padding: 4px;
+  margin-top: 5px;
+  font: inherit;
+}
+:global(.report-chart .apexcharts-menu) {
+  background: var(--mui-palette-background-paper);
+  color: var(--mui-palette-text-primary);
+  min-width: 135px;
+}
+:global(.report-chart .apexcharts-tooltip) {
+  font: inherit;
+  white-space: normal;
+}
+.report :global(#report-results) {
+  scroll-margin-top: 90px;
+}
+@media (max-width: 600px) {
+  .report :global(.filter-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :global(.report-legend) {
+    flex-wrap: wrap;
+  }
+}

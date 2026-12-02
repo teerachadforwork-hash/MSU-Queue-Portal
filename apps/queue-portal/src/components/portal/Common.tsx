@@ -1,0 +1,133 @@
+import type { ReactNode } from 'react'
+
+import Link from 'next/link'
+
+import { Alert, Button, Card, Chip, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material'
+
+import { statuses, priorities, thaiDate } from '@/domain/model'
+import { statusColors } from '@/domain/report'
+import type { Status, Ticket, Person } from '@/domain/model'
+import type { Params, View } from '@/server/query'
+
+export const options = (o: Record<string, string>) => Object.entries(o).map(([id, name]) => ({ id, name }))
+
+export function Header({ title, section, children }: { title: string; section: string; children?: ReactNode }) {
+  return (
+    <header className='caption-row'>
+      <div>
+        <div className='eyebrow'>
+          <i className='ri-layout-grid-line' /> {section}
+        </div>
+        <h1 className='page-title'>{title}</h1>
+      </div>
+      <div className='actions'>{children}</div>
+    </header>
+  )
+}
+
+export function Feedback({ params }: { params: Params }) {
+  return params.error ? (
+    <Alert severity='error'>{params.error}</Alert>
+  ) : params.saved ? (
+    <Alert severity='success'>บันทึกข้อมูลแล้ว</Alert>
+  ) : null
+}
+
+export function Denied() {
+  return (
+    <Alert severity='warning'>
+      บัญชีนี้ไม่มีสิทธิ์เข้าถึงหน้านี้{' '}
+      <Link className='text-link' href='/home'>
+        กลับหน้าหลัก
+      </Link>
+    </Alert>
+  )
+}
+
+export function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card className='panel'>
+      <h2 className='section-title'>{title}</h2>
+      {children}
+    </Card>
+  )
+}
+
+export function Meta({ values }: { values: Record<string, ReactNode> }) {
+  return (
+    <dl className='meta-grid'>
+      {Object.entries(values).map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v ?? '—'}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+export function Profile({ p }: { p: Person }) {
+  return (
+    <Meta
+      values={{
+        รหัสพนักงาน: p.id,
+        'ชื่อ–นามสกุล': p.name,
+        สังกัด: p.department_name,
+        'คณะ / วิทยาลัย': p.faculty_name,
+        อีเมล: p.email,
+        เบอร์โทรศัพท์: p.phone
+      }}
+    />
+  )
+}
+
+export function StatusChip({ status }: { status: Status }) {
+  return <Chip size='small' variant='outlined' label={statuses[status]} color={statusColors[status]} />
+}
+
+export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
+  return items.length ? (
+    <div className='table-scroll'>
+      <Table size='small'>
+        <TableHead>
+          <TableRow>
+            {['หมายเลข / หัวข้อคำร้อง', 'ระบบสารสนเทศ', 'วันที่แจ้ง', 'ความสำคัญ', 'คิวจริง', 'สถานะ'].map(k => (
+              <TableCell key={k}>{k}</TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {items.map(r => (
+            <TableRow key={r.id}>
+              <TableCell>
+                <a className='ticket-ref' href={(view === 'admin' ? '/admin' : '') + '/requests/' + r.id}>
+                  {r.id}
+                </a>
+                <div>{r.subject}</div>
+              </TableCell>
+              <TableCell>{r.service}</TableCell>
+              <TableCell>{thaiDate(r.entered)}</TableCell>
+              <TableCell>{priorities[r.priority]}</TableCell>
+              <TableCell>{r.position ?? '—'}</TableCell>
+              <TableCell>
+                <StatusChip status={r.status} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  ) : (
+    <Alert severity='info'>ไม่พบคำร้องที่ตรงกับเงื่อนไข</Alert>
+  )
+}
+
+export function Submit({ label = 'บันทึก', disabled = false }: { label?: string; disabled?: boolean }) {
+  return (
+    <div>
+      <Button type='submit' disabled={disabled} variant='contained'>
+        {label}
+      </Button>
+    </div>
+  )
+}

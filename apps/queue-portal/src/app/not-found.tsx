@@ -1,0 +1,11 @@
+import Link from 'next/link'
+
+export default function Missing() {
+  return (
+    <main className='standalone'>
+      <h1>ไม่พบหน้าที่ต้องการ</h1>
+      <p>ตรวจสอบที่อยู่หรือกลับไปยังพื้นที่ทำงาน</p>
+      <Link href='/home'>กลับหน้าหลัก</Link>
+    </main>
+  )
+}

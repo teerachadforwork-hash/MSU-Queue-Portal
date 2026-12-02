@@ -1,0 +1,52 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { classify, fiscalPeriod, transitions } from '../src/domain/model'
+import { navigation } from '../src/configs/portalNavigation'
+import type { Person } from '../src/domain/model'
+
+for (const [iso, year, quarter] of [
+  ['2026-09-30T16:59:59.999Z', 2569, 4],
+  ['2026-09-30T17:00:00Z', 2570, 1],
+  ['2026-12-31T17:00:00Z', 2570, 2],
+  ['2027-03-31T17:00:00Z', 2570, 3],
+  ['2027-06-30T17:00:00Z', 2570, 4]
+] as const)
+  test('Bangkok fiscal boundary ' + iso, () => {
+    const period = fiscalPeriod(new Date(iso))
+
+    assert.equal(period.year, year)
+    assert.equal(period.quarter, quarter)
+  })
+test('development inference falls back on provider failure', async () => {
+  assert.equal(
+    await classify('ระบบล่ม', 'ทุกคน', {
+      classify: async () => {
+        throw Error()
+      }
+    }),
+    'HIGH'
+  )
+  assert.equal(await classify('ข้อมูลผิดพลาด', ''), 'MEDIUM')
+  assert.equal(await classify('ขอคำแนะนำ', ''), 'LOW')
+})
+test('terminal states and admin correction', () => {
+  assert.deepEqual(transitions.COMPLETED, ['IN_PROGRESS'])
+  assert.deepEqual(transitions.OUT_OF_SCOPE, [])
+  assert.deepEqual(transitions.CANCELLED, [])
+})
+test('management navigation is permission-specific', () => {
+  const fixture = { role: 'USER', permissions: [] } as unknown as Person
+
+  assert.equal(navigation(fixture).length, 1)
+  assert.equal(navigation({ ...fixture, role: 'ADMIN' }).length, 2)
+  const groups = navigation({ ...fixture, role: 'ADMIN', permissions: ['audit', 'staff'] })
+
+  assert.deepEqual(
+    groups[1].items.map(x => [x[0], x[2]]),
+    [
+      ['/admin/manage/staff', 'team'],
+      ['/admin/manage/audit', 'settings-3']
+    ]
+  )
+})
