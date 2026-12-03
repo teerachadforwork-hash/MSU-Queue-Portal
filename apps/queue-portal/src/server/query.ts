@@ -54,7 +54,7 @@ export const fields: Record<string, [string, string, 'text' | 'number' | 'date' 
   responsibility: ['ขอบเขตความรับผิดชอบ', 'scope', 'text'],
   sender: ['ผู้ส่งคำร้อง', '', 'text']
 }
-export const personalFields = ['q', 'year', 'service', 'category', 'priority', 'status', 'start', 'end']
+export const personalFields = ['q', 'year', 'service', 'category', 'status', 'start', 'end']
 
 const orders: Record<string, string> = {
   newest: 'entered DESC,id',
@@ -91,9 +91,16 @@ export function criteria(p: Person, view: View, area: string, params: Params) {
 return '$' + args.length
   }
 
-  let order = Object.hasOwn(orders, params.sort) ? orders[params.sort] : area === 'queue' ? orders.queue : orders.newest
+  let order =
+    (view === 'admin' || params.sort !== 'priority') && Object.hasOwn(orders, params.sort)
+      ? orders[params.sort]
+      : area === 'queue'
+        ? orders.queue
+        : orders.newest
+
   if (view === 'admin' && area === 'reports') {
     if (params.metric) clauses.push(Object.hasOwn(reportMetrics, params.metric) ? reportMetrics[params.metric] : 'false')
+
     for (const [key, expression] of Object.entries({
       period: 'left(entered_day,7) = ', through: 'left(entered_day,7) <= ',
       closedMonth: "status='COMPLETED' AND left(finished_day,7) = ",
@@ -102,10 +109,13 @@ return '$' + args.length
     })) {
       if (params[key]) clauses.push(expression + bind(params[key]))
     }
+
     const [field, direction] = (params.sort ?? '').split('.')
+
     if (Object.hasOwn(reportSortColumns, field) && ['asc','desc'].includes(direction))
       order = reportSortColumns[field] + ' ' + direction + ' NULLS LAST,id'
   }
+
   if (area === 'queue') clauses.push("status='PENDING'")
   if (area === 'work') clauses.push("status IN ('PENDING','ACCEPTED','IN_PROGRESS')")
   if (area === 'returned') clauses.push("status='OUT_OF_SCOPE'")

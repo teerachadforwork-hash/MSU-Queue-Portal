@@ -174,6 +174,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
         </p>
         <form className='actions'>
           <TextField
+            id='dashboard-fiscal-year'
             label='ปีงบประมาณ'
             type='number'
             size='small'

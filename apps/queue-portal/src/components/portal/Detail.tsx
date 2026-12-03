@@ -120,7 +120,7 @@ return (
               วันที่แจ้ง: thaiDate(r.entered, true),
               ปีงบประมาณที่รับ: r.fiscal,
               ไตรมาส: r.quarter,
-              ความสำคัญ: priorities[r.priority],
+              ...(admin ? { ความสำคัญ: priorities[r.priority] } : {}),
               คิวจริง: r.position,
               เป้าหมายแล้วเสร็จ: thaiDate(r.deadline, true),
               ปีงบประมาณที่เสร็จ: r.finish_fiscal,

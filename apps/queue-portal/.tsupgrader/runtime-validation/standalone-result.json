@@ -1,0 +1,127 @@
+{
+  "planHash": "7eedf83be51c33c77c1bc92badcc9ac0ec4ac03101f473cddae2084423b737aa",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-03T04:37:48.8245222Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E msu-queue-portal@6.0.2 typecheck\r\n\u003E tsc --noEmit\r\n\r\n",
+        "durationMs": 7674
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E msu-queue-portal@6.0.2 test\r\n\u003E tsx --test tests/domain.test.ts\r\n\r\nTAP version 13\r\n# Subtest: Bangkok fiscal boundary 2026-09-30T16:59:59.999Z\r\nok 1 - Bangkok fiscal boundary 2026-09-30T16:59:59.999Z\r\n  ---\r\n  duration_ms: 58.4103\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: Bangkok fiscal boundary 2026-09-30T17:00:00Z\r\nok 2 - Bangkok fiscal boundary 2026-09-30T17:00:00Z\r\n  ---\r\n  duration_ms: 0.4842\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: Bangkok fiscal boundary 2026-12-31T17:00:00Z\r\nok 3 - Bangkok fiscal boundary 2026-12-31T17:00:00Z\r\n  ---\r\n  duration_ms: 0.2153\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: Bangkok fiscal boundary 2027-03-31T17:00:00Z\r\nok 4 - Bangkok fiscal boundary 2027-03-31T17:00:00Z\r\n  ---\r\n  duration_ms: 0.1945\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: Bangkok fiscal boundary 2027-06-30T17:00:00Z\r\nok 5 - Bangkok fiscal boundary 2027-06-30T17:00:00Z\r\n  ---\r\n  duration_ms: 0.191\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: development inference falls back on provider failure\r\nok 6 - development inference falls back on provider failure\r\n  ---\r\n  duration_ms: 0.7846\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: terminal states and admin correction\r\nok 7 - terminal states and admin correction\r\n  ---\r\n  duration_ms: 0.6989\r\n  type: \u0027test\u0027\r\n  ...\r\n# Subtest: management navigation is permission-specific\r\nok 8 - management navigation is permission-specific\r\n  ---\r\n  duration_ms: 0.3877\r\n  type: \u0027test\u0027\r\n  ...\r\n1..8\r\n# tests 8\r\n# suites 0\r\n# pass 8\r\n# fail 0\r\n# cancelled 0\r\n# skipped 0\r\n# todo 0\r\n# duration_ms 549.6915\r\n",
+        "durationMs": 1566,
+        "testResults": {
+          "testFramework": "unknown",
+          "runnerDetectedFrom": "none",
+          "testsTotal": 0,
+          "testsPassed": 0,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": true
+        }
+      },
+      {
+        "name": "database-workflow-tests",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "TAP version 13\r\n# Subtest: PostgreSQL workflow, scoped filters, permissions and history in a rolled-back fixture\r\nok 1 - PostgreSQL workflow, scoped filters, permissions and history in a rolled-back fixture\r\n  ---\r\n  duration_ms: 385.9464\r\n  type: \u0027test\u0027\r\n  ...\r\n1..1\r\n# tests 1\r\n# suites 0\r\n# pass 1\r\n# fail 0\r\n# cancelled 0\r\n# skipped 0\r\n# todo 0\r\n# duration_ms 873.1612\r\n",
+        "durationMs": 980
+      },
+      {
+        "name": "login-route-responds",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml id=\u0022__next\u0022 lang=\u0022th\u0022 dir=\u0022ltr\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/chunks/_ac3afb07._.css\u0022 data-precedence=\u0022next_static/chunks/_ac3afb07._.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/%5Bturbopack%5D_browser_dev_hmr-client_hmr-client_ts_956a0d3a._.js\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-dom_1e674e59._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_react-server-dom-turbopack_9212ccad._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_next-devtools_index_1dd7fb59.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_compiled_a0e4c7b4._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_17643121._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_f3530cac._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_%40swc_helpers_cjs_d80fb378._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/_a0ff3932._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/turbopack-_23a915ee._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_be32b49c._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_favicon_ico_mjs_81d86e48._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_client_components_builtin_global-error_1cf6b850.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_layout_tsx_1cf6b850._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_04e25023._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_2072932f._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_(blank-layout-pages)_layout_tsx_921e99dc._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_%40mui_material_esm_1fb426d9._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_b71854d2._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_components_portal_Forms_tsx_ed3bed53._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/src_app_(blank-layout-pages)_login_page_tsx_6df65154._.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Ctitle\u003EMSU Queue \u00B7 \u0E01\u0E2D\u0E07\u0E41\u0E1C\u0E19\u0E07\u0E32\u0E19 \u0E21\u0E2B\u0E32\u0E27\u0E34\u0E17\u0E22\u0E32\u0E25\u0E31\u0E22\u0E21\u0E2B\u0E32\u0E2A\u0E32\u0E23\u0E04\u0E32\u0E21\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022\u0E23\u0E30\u0E1A\u0E1A\u0E1A\u0E23\u0E34\u0E2B\u0E32\u0E23\u0E04\u0E33\u0E23\u0E49\u0E2D\u0E07\u0E41\u0E25\u0E30\u0E15\u0E34\u0E14\u0E15\u0E32\u0E21\u0E04\u0E34\u0E27\u0E07\u0E32\u0E19\u0E1A\u0E23\u0E34\u0E01\u0E32\u0E23\u0E2A\u0E32\u0E23\u0E2A\u0E19\u0E40\u0E17\u0E28\u0022/\u003E\u003Clink rel=\u0022icon\u0022 href=\u0022/favicon.ico?favicon.43d99103.ico\u0022 sizes=\u002232x32\u0022 type=\u0022image/x-icon\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/node_modules_next_dist_build_polyfills_polyfill-nomodule.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003Cstyle data-emotion=\u0022mui-global 1vxqrv3\u0022\u003Ehtml{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;box-sizing:border-box;-webkit-text-size-adjust:100%;}*,*::before,*::after{box-sizing:inherit;}strong,b{font-weight:700;}body{margin:0;color:var(--mui-palette-text-primary);font-family:Sarabun,Tahoma,sans-serif;font-weight:400;font-size:0.9375rem;line-height:1.65;background-color:var(--mui-palette-background-default);}@media print{body{background-color:var(--mui-palette-common-white);}}body::backdrop{background-color:var(--mui-palette-background-default);}\u003C/style\u003E\u003Cstyle data-emotion=\u0022mui-global 1prfaxn\u0022\u003E@-webkit-keyframes mui-auto-fill{from{display:block;}}@keyframes mui-auto-fill{from{display:block;}}@-webkit-keyframes mui-auto-fill-cancel{from{display:block;}}@keyframes mui-auto-fill-cancel{from{display:block;}}\u003C/style\u003E\u003Cstyle data-emotion=\u0022mui-global 1mf38o0\u0022\u003E:root{--mui-shape-borderRadius:10px;--mui-shape-customBorderRadius-xs:2px;--mui-shape-customBorderRadius-sm:4px;--mui-shape-customBorderRadius-md:6px;--mui-shape-customBorderRadius-lg:8px;--mui-shape-customBorderRadius-xl:10px;--mui-shadows-0:none;--mui-shadows-1:0px 2px 1px -1px rgb(var(--mui-mainColorChannels-lightShadow) / 0.2),0px 1px 1px 0px rgb(var(--mui-mainColorChannels-lightShadow) / 0.14),0px 1px 3px 0px rgb(var(--mui-mainColorChannels-lightShadow) / 0.12);--mui-shadows-2:0px 3px 1px -2px rgb(\n\u2026[truncated]",
+        "durationMs": 7340
+      }
+    ],
+    "executions": [
+      {
+        "source": "typecheck",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "typecheck"
+        ],
+        "cwd": "D:\\MSU Smart Queue Portal\\apps\\queue-portal",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "D:\\MSU Smart Queue Portal\\apps\\queue-portal",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "database-workflow-tests",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\node.EXE",
+        "args": [
+          "--env-file=.env.local",
+          "--import",
+          "tsx",
+          "--test",
+          "tests/database.test.ts"
+        ],
+        "cwd": "D:\\MSU Smart Queue Portal\\apps\\queue-portal",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "login-route-responds",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "dev",
+          "--",
+          "--port",
+          "3000"
+        ],
+        "cwd": "D:\\MSU Smart Queue Portal\\apps\\queue-portal",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

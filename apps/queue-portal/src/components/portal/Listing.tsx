@@ -28,6 +28,13 @@ const sortNames = {
   wait: 'ระยะเวลารอ'
 }
 
+const personalSortNames = {
+  newest: sortNames.newest,
+  oldest: sortNames.oldest,
+  queue: sortNames.queue,
+  wait: sortNames.wait
+}
+
 export default async function Listing({ view, area, params: q }: { view: View; area: string; params: Params }) {
   const p = await requireUser(),
     admin = view === 'admin'
@@ -57,7 +64,16 @@ export default async function Listing({ view, area, params: q }: { view: View; a
   })
   const keys = admin ? Object.keys(fields) : personalFields
   const primary = admin ? keys.slice(0, 9) : keys
-  const query = new URLSearchParams(Object.entries(q).filter(([k]) => keys.includes(k) || k === 'sort' || k === 'size'))
+
+  const query = new URLSearchParams(
+    Object.entries(q).filter(
+      ([k]) =>
+        (keys.includes(k) || k === 'sort' || k === 'size') &&
+        !(view === 'personal' && k === 'sort' && q.sort === 'priority')
+    )
+  )
+
+  const sort = view === 'personal' && q.sort === 'priority' ? undefined : q.sort
 
   const active = keys.filter(k => q[k])
 
@@ -106,8 +122,8 @@ return type === 'choice' ? (
             <Select
               name='sort'
               label='เรียงตาม'
-              value={q.sort ?? (area === 'queue' ? 'queue' : 'newest')}
-              options={options(sortNames)}
+              value={sort ?? (area === 'queue' ? 'queue' : 'newest')}
+              options={options(admin ? sortNames : personalSortNames)}
               empty='ค่าเริ่มต้น'
             />
             <Select

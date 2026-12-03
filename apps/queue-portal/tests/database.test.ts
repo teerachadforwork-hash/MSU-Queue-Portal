@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { pool, rows } from '../src/server/db'
-import { one, ticketList } from '../src/server/query'
+import { criteria, one, ticketList } from '../src/server/query'
 import { submit, updateTicket } from '../src/server/workflow'
 import { manage } from '../src/server/management'
 import { fiscalPeriod } from '../src/domain/model'
@@ -39,6 +39,11 @@ return f
     const u = person('TEST-U01'),
       admin = person('TEST-A01'),
       manager = person('TEST-M01')
+
+    assert.deepEqual(
+      criteria(u, 'personal', 'requests', { priority: 'HIGH', sort: 'priority' }),
+      criteria(u, 'personal', 'requests', {})
+    )
 
     await db.query(
       "INSERT INTO directory SELECT 'QA-STAFF',name,department,faculty,email,phone,role,permissions,active,available FROM directory WHERE id=$1",

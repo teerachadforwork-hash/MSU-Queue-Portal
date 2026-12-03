@@ -1,5 +1,7 @@
 'use client'
-import { Button, Tooltip, IconButton } from '@mui/material'
+import { usePathname, useRouter } from 'next/navigation'
+
+import { Button, IconButton, MenuItem, Select, Tooltip } from '@mui/material'
 
 import { usePortal } from '@/components/portal/ShellContext'
 import ModeDropdown from '@components/layout/shared/ModeDropdown'
@@ -7,6 +9,9 @@ import NavToggle from './NavToggle'
 
 export default function NavbarContent() {
   const p = usePortal()
+  const pathname = usePathname()
+  const router = useRouter()
+  const workspace = pathname.startsWith('/admin') ? 'staff' : 'personal'
 
   
 return (
@@ -20,6 +25,18 @@ return (
       </div>
       <div>
         <ModeDropdown />
+        {p.role === 'ADMIN' && (
+          <Select
+            value={workspace}
+            size='small'
+            inputProps={{ 'aria-label': 'เลือกพื้นที่ใช้งาน' }}
+            onChange={event => router.push(event.target.value === 'staff' ? '/admin' : '/home')}
+            sx={{ minWidth: { xs: 104, sm: 132 } }}
+          >
+            <MenuItem value='personal'>พื้นที่บุคลากร</MenuItem>
+            <MenuItem value='staff'>พื้นที่เจ้าหน้าที่</MenuItem>
+          </Select>
+        )}
         <Button href='/profile' color='inherit'>
           <i className='ri-account-circle-line' />
           <span className='user-name'>{p.name}</span>

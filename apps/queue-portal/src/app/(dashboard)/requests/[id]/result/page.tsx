@@ -5,7 +5,7 @@ import { Alert, Button } from '@mui/material'
 import { Header, Panel, Meta } from '@/components/portal/Common'
 import { requireUser } from '@/server/auth'
 import { one } from '@/server/query'
-import { priorities, statuses } from '@/domain/model'
+import { statuses } from '@/domain/model'
 
 export default async function Result({ params }: { params: Promise<{ id: string }> }) {
   const p = await requireUser(),
@@ -22,7 +22,6 @@ return (
           values={{
             หมายเลขคำร้อง: r.id,
             ระบบสารสนเทศ: r.service,
-            ความสำคัญ: priorities[r.priority],
             ลำดับคิว: r.position,
             สถานะ: statuses[r.status]
           }}

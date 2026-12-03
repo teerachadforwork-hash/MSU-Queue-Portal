@@ -86,12 +86,21 @@ export function StatusChip({ status }: { status: Status }) {
 }
 
 export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
+  const columns = [
+    'หมายเลข / หัวข้อคำร้อง',
+    'ระบบสารสนเทศ',
+    'วันที่แจ้ง',
+    ...(view === 'admin' ? ['ความสำคัญ'] : []),
+    'คิวจริง',
+    'สถานะ'
+  ]
+
   return items.length ? (
     <div className='table-scroll'>
       <Table size='small'>
         <TableHead>
           <TableRow>
-            {['หมายเลข / หัวข้อคำร้อง', 'ระบบสารสนเทศ', 'วันที่แจ้ง', 'ความสำคัญ', 'คิวจริง', 'สถานะ'].map(k => (
+            {columns.map(k => (
               <TableCell key={k}>{k}</TableCell>
             ))}
           </TableRow>
@@ -107,7 +116,7 @@ export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
               </TableCell>
               <TableCell>{r.service}</TableCell>
               <TableCell>{thaiDate(r.entered)}</TableCell>
-              <TableCell>{priorities[r.priority]}</TableCell>
+              {view === 'admin' && <TableCell>{priorities[r.priority]}</TableCell>}
               <TableCell>{r.position ?? '—'}</TableCell>
               <TableCell>
                 <StatusChip status={r.status} />
