@@ -79,6 +79,7 @@ export default async function Detail({ id, view, params }: { id: string; view: V
     >
       {note && (
         <TextField
+          id={`detail-${op}-note`}
           name='note'
           required
           multiline
@@ -227,6 +228,7 @@ return (
                   op !== 'resume',
                   op === 'followup' ? (
                     <TextField
+                      id='detail-followup-date'
                       type='date'
                       name='date'
                       required
@@ -235,6 +237,7 @@ return (
                     />
                   ) : op === 'extend' ? (
                     <TextField
+                      id='detail-extend-hours'
                       type='number'
                       name='hours'
                       label='ชั่วโมงทำการที่ขอเพิ่ม'
@@ -276,7 +279,12 @@ return (
                 'link',
                 'เชื่อมโยงคำร้อง',
                 false,
-                <TextField name='related' label='หมายเลขคำร้องที่เกี่ยวข้อง' required />
+                <TextField
+                  id='detail-related-request'
+                  name='related'
+                  label='หมายเลขคำร้องที่เกี่ยวข้อง'
+                  required
+                />
               )}
           </div>
         </Panel>

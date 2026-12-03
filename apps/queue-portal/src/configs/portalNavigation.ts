@@ -12,8 +12,18 @@ export const managed = {
   audit: ['ประวัติการใช้งาน', 'audit']
 } as const satisfies Record<string, readonly [string, Permission]>
 
+export type NavigationGroup = { name: string; items: string[][] }
+
 const managedIcons: Partial<Record<keyof typeof managed, string>> = {
   staff: 'team'
+}
+
+export function visibleNavigation(groups: NavigationGroup[], role: string, pathname: string) {
+  if (role !== 'ADMIN') return groups.filter(group => group.items.every(([href]) => !href.startsWith('/admin')))
+
+  const staffMode = pathname.startsWith('/admin')
+
+  return groups.filter(group => group.items.every(([href]) => href.startsWith('/admin') === staffMode))
 }
 
 export function navigation(p: Person) {

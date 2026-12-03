@@ -1,3 +1,5 @@
+import { usePathname } from 'next/navigation'
+
 import { useTheme } from '@mui/material/styles'
 
 import { Menu, MenuItem, MenuSection } from '@menu/vertical-menu'
@@ -5,6 +7,7 @@ import useVerticalNav from '@menu/hooks/useVerticalNav'
 import menuItemStyles from '@core/styles/vertical/menuItemStyles'
 import menuSectionStyles from '@core/styles/vertical/menuSectionStyles'
 import { usePortal } from '@/components/portal/ShellContext'
+import { visibleNavigation } from '@/configs/portalNavigation'
 
 export default function VerticalMenu({
   scrollMenu
@@ -13,13 +16,16 @@ export default function VerticalMenu({
 }) {
   const nav = useVerticalNav(),
     theme = useTheme(),
-    { groups } = usePortal()
+    pathname = usePathname(),
+    { groups, role } = usePortal()
+
+  const visibleGroups = visibleNavigation(groups, role, pathname)
 
   
 return (
     <div className='bs-full overflow-y-auto overflow-x-hidden' onScroll={e => scrollMenu(e, false)}>
       <Menu menuItemStyles={menuItemStyles(nav, theme)} menuSectionStyles={menuSectionStyles(nav, theme)}>
-        {groups.map(group => (
+        {visibleGroups.map(group => (
           <MenuSection key={group.name} label={group.name}>
             {group.items.map(([href, label, icon]) => (
               <MenuItem key={href} href={href} exactMatch icon={<i className={'ri-' + icon + '-line'} />}>
