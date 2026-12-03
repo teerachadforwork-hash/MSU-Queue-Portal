@@ -107,6 +107,13 @@ test('scoped reporting reconciles to source requests, terminal outcomes and fisc
       assert.equal(report.total, list.items.length)
       assert.equal(new Set(list.items.map(r => r.id)).size, report.total)
     }
+    const cumulative=sections.flatMap(s=>s.charts).find(chart=>chart.kind==='line')!
+    assert.equal(cumulative.rows.at(-1)?.values[0],6)
+    await db.query(`UPDATE request SET accepted=entered+interval '1 hour',finished=entered+interval '5 hours',
+      status='COMPLETED' WHERE subject=$1 AND status<>'COMPLETED'`,[subject])
+    const completed=await aggregateReport(manager,params,db)
+    assert.equal(completed.boxes[0].n,6)
+    assert.deepEqual(completed.boxes[0].values,[1,2.5,4,4,5])
 
     await db.query('DELETE FROM assignment WHERE staff=$1', [staff.id])
     assert.equal((await aggregateReport(staff, params, db)).total, 0)

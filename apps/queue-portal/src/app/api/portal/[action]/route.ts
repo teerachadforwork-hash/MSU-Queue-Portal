@@ -9,7 +9,7 @@ import { required, submit, updateTicket } from '@/server/workflow'
 export const runtime = 'nodejs'
 
 export async function POST(req: Request, { params }: { params: Promise<{ action: string }> }) {
-  const base = new URL(process.env.PORTAL_ORIGIN || (process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:3100' : req.url))
+  const base = new URL(process.env.PORTAL_ORIGIN || req.url)
 
   if (req.headers.get('origin') !== base.origin) return new Response('แหล่งที่มาของคำขอไม่ถูกต้อง', { status: 403 })
   if (Number(req.headers.get('content-length')) > 16 * 1024 * 1024)

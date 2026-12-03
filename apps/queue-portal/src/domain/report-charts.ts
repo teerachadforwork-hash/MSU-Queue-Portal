@@ -82,8 +82,7 @@ function splitChart(
     byGroup.set(entry.id, row)
   }
 
-  
-return {
+  return {
     title,
     kind: 'stack',
     series: keys.map((s, i) => ({ ...s, filter: { [segment]: ids[i] } })),
@@ -123,8 +122,8 @@ export function buildReportCharts(data: ReportData, filters: Filters): ChartSect
         const filter: Filters = { year }
 
         if (quarter) filter.quarter = q
-        
-return { label: quarter ? 'Q' + q + ' / ' + year : year, values: [r.n], filter }
+
+        return { label: quarter ? 'Q' + q + ' / ' + year : year, values: [r.n], filter }
       })
 
   const staffIds = Object.keys(statuses)
@@ -136,12 +135,18 @@ return { label: quarter ? 'Q' + q + ' / ' + year : year, values: [r.n], filter }
   let cumulative = 0
   const heat = new Map(data.heat.map(r => [r.day + '-' + r.hour, r.n]))
 
-  
-return [
+  return [
     {
       title: 'แนวโน้มคำร้อง',
       charts: [
-        { title: 'จำนวนคำร้องรายเดือน', kind: 'area', series: counts, rows: monthly, width: 12 },
+        {
+          title: 'จำนวนคำร้องรายเดือน',
+          kind: 'area',
+          series: counts,
+          rows: monthly,
+          note: '* เดือนล่าสุดยังไม่สิ้นเดือน',
+          width: 12
+        },
         {
           title: 'จำนวนคำร้องรายไตรมาส',
           kind: 'column',

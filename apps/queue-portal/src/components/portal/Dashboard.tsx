@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 import { Button, Card, TextField } from '@mui/material'
 
 import { Header, Panel, RequestTable, Denied } from './Common'
@@ -23,30 +25,56 @@ export const chartTitles: Record<string, string> = {
 export function Charts({ data, keys }: { data: Record<string, { label: string; n: number }[]>; keys: string[] }) {
   const labels: Record<string, string> = { ...statuses, ...priorities, ...tracking }
 
-  
-return (
+  const tones: Record<string, string> = {
+    PENDING: 'warning',
+    ACCEPTED: 'info',
+    IN_PROGRESS: 'primary',
+    COMPLETED: 'success',
+    CANCELLED: 'default',
+    OUT_OF_SCOPE: 'error',
+    HIGH: 'error',
+    MEDIUM: 'warning',
+    LOW: 'success',
+    OVERDUE: 'error',
+    DUE_SOON: 'warning',
+    ON_TRACK: 'success'
+  }
+
+  return (
     <div className='chart-grid'>
-      {keys.map(k => (
-        <Panel key={k} title={chartTitles[k]}>
-          <div className='stat-bars scroll-list'>
-            {data[k]?.length ? (
-              data[k].map(d => (
-                <div key={d.label}>
-                  <div className='caption-row'>
-                    <span>{labels[d.label] ?? d.label}</span>
-                    <strong>{d.n}</strong>
-                  </div>
-                  <div className='bar-track'>
-                    <div style={{ width: (100 * d.n) / Math.max(...data[k].map(x => x.n)) + '%' }} />
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p>ไม่มีข้อมูลในช่วงที่เลือก</p>
-            )}
-          </div>
-        </Panel>
-      ))}
+      {keys.map(k => {
+        const entries = data[k] ?? []
+        const max = entries.reduce((highest, item) => Math.max(highest, item.n), 1)
+
+        return (
+          <Panel key={k} title={chartTitles[k]}>
+            <div className='stat-bars scroll-list' role='list' aria-label={chartTitles[k]}>
+              {entries.length ? (
+                entries.map(d => {
+                  const width = (100 * d.n) / max
+
+                  return (
+                    <div className='stat-bar-item' key={d.label} role='listitem'>
+                      <div className='caption-row'>
+                        <span>{labels[d.label] ?? d.label}</span>
+                        <strong>{d.n.toLocaleString('th-TH')}</strong>
+                      </div>
+                      <div className='bar-track' aria-hidden='true'>
+                        <div
+                          className={'stat-bar-fill stat-bar-fill--' + (tones[d.label] ?? 'primary')}
+                          style={{ width: width + '%' }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })
+              ) : (
+                <p className='stat-chart-empty'>ไม่มีข้อมูลในช่วงที่เลือก</p>
+              )}
+            </div>
+          </Panel>
+        )
+      })}
     </div>
   )
 }
@@ -64,24 +92,69 @@ export default async function Dashboard({ view, params }: { view: View; params: 
 
   const open = (counts.PENDING || 0) + (counts.ACCEPTED || 0) + (counts.IN_PROGRESS || 0)
 
-  const cards: [string, number, string][] = [
-    ['คำร้องทั้งหมด', list.total, 'file-list-3'],
-    ['รอดำเนินการ', counts.PENDING || 0, 'hourglass'],
-    ['กำลังดำเนินการ', counts.IN_PROGRESS || 0, 'progress-4'],
-    ['เสร็จสิ้น', counts.COMPLETED || 0, 'checkbox-circle']
+  const listingPath = admin ? '/admin' : ''
+
+  const href = (area: string, filters: Record<string, string> = {}) =>
+    listingPath + '/' + area + '?' + new URLSearchParams({ year, ...filters })
+
+  const cards = [
+    { label: 'คำร้องทั้งหมด', count: list.total, icon: 'file-list-3', href: href('requests') },
+    {
+      label: 'รอดำเนินการ',
+      count: counts.PENDING || 0,
+      icon: 'hourglass',
+      href: href('requests', { status: 'PENDING' })
+    },
+    {
+      label: 'กำลังดำเนินการ',
+      count: counts.IN_PROGRESS || 0,
+      icon: 'progress-4',
+      href: href('requests', { status: 'IN_PROGRESS' })
+    },
+    {
+      label: 'เสร็จสิ้น',
+      count: counts.COMPLETED || 0,
+      icon: 'checkbox-circle',
+      href: href('requests', { status: 'COMPLETED' })
+    }
   ]
 
   if (admin)
     cards.push(
-      ['รับเรื่องแล้ว', counts.ACCEPTED || 0, 'inbox-archive'],
-      ['งานคงค้าง', open, 'folder-open'],
-      ['เกินกำหนด', sla.OVERDUE || 0, 'alarm-warning'],
-      ['นอกขอบเขต', counts.OUT_OF_SCOPE || 0, 'corner-up-left'],
-      ['ใกล้ครบกำหนด', sla.DUE_SOON || 0, 'timer'],
-      ['ยกเลิกคำร้อง', counts.CANCELLED || 0, 'close-circle']
+      {
+        label: 'รับเรื่องแล้ว',
+        count: counts.ACCEPTED || 0,
+        icon: 'inbox-archive',
+        href: href('requests', { status: 'ACCEPTED' })
+      },
+      { label: 'งานคงค้าง', count: open, icon: 'folder-open', href: href('work') },
+      {
+        label: 'เกินกำหนด',
+        count: sla.OVERDUE || 0,
+        icon: 'alarm-warning',
+        href: href('requests', { sla: 'OVERDUE' })
+      },
+      {
+        label: 'นอกขอบเขต',
+        count: counts.OUT_OF_SCOPE || 0,
+        icon: 'corner-up-left',
+        href: href('requests', { status: 'OUT_OF_SCOPE' })
+      },
+      {
+        label: 'ใกล้ครบกำหนด',
+        count: sla.DUE_SOON || 0,
+        icon: 'timer',
+        href: href('requests', { sla: 'DUE_SOON' })
+      },
+      {
+        label: 'ยกเลิกคำร้อง',
+        count: counts.CANCELLED || 0,
+        icon: 'close-circle',
+        href: href('requests', { status: 'CANCELLED' })
+      }
     )
-  
-return (
+
+  return (
     <div className='flow'>
       <Header
         title={admin ? 'ภาพรวมการให้บริการ' : 'ภาพรวมคำร้องของฉัน'}
@@ -114,16 +187,18 @@ return (
         </form>
       </div>
       <div className='metrics'>
-        {cards.map(([label, n, icon]) => (
-          <Card key={label} className='metric'>
-            <div className='caption-row'>
-              <span className='metric-label'>{label}</span>
-              <span className='icon-tile'>
-                <i className={'ri-' + icon + '-line'} />
-              </span>
-            </div>
-            <strong>{n.toLocaleString('th-TH')}</strong>
-          </Card>
+        {cards.map(({ label, count, icon, href }) => (
+          <Link key={label} href={href} className='metric-link'>
+            <Card className='metric'>
+              <div className='caption-row'>
+                <span className='metric-label'>{label}</span>
+                <span className='icon-tile'>
+                  <i aria-hidden='true' className={'ri-' + icon + '-line'} />
+                </span>
+              </div>
+              <strong>{count.toLocaleString('th-TH')}</strong>
+            </Card>
+          </Link>
         ))}
       </div>
       <Panel title='คำร้องล่าสุด'>

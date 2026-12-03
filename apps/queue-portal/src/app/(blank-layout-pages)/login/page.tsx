@@ -47,6 +47,7 @@ return (
               <PostForm action='login' back='/login'>
                 <TextField
                   required
+                  id='login-employee'
                   label='รหัสพนักงาน'
                   name='employee'
                   autoComplete='username'
@@ -54,6 +55,7 @@ return (
                 />
                 <TextField
                   required
+                  id='login-password'
                   label='รหัสผ่านทดสอบ'
                   name='password'
                   type='password'

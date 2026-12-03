@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import {
   Alert,
   Box,
+  Button,
   Card,
   Dialog,
   IconButton,
@@ -22,10 +23,12 @@ import {
 } from '@mui/material'
 import { useColorScheme } from '@mui/material/styles'
 import type { ApexOptions } from 'apexcharts'
+import thaiLocale from 'apexcharts/dist/locales/th.json'
 
 import type { ChartSpec, ChartRow } from '@/domain/report-charts'
 import { numberText, percent, reportLink } from '@/domain/report'
 import type { Filters } from '@/domain/report'
+import { saveChartImage } from './chart-image'
 
 const Plot = dynamic(() => import('react-apexcharts'), {
   ssr: false,
@@ -42,6 +45,9 @@ export default function ReportChart({ spec, filters }: { spec: ChartSpec; filter
   const [page, setPage] = useState(1)
   const [ready, setReady] = useState(false)
   const holder = useRef<HTMLDivElement>(null)
+  const drawing = useRef<HTMLDivElement>(null)
+  const [exportError, setExportError] = useState('')
+  const [saving, setSaving] = useState(false)
   const titleId = useId()
   const router = useRouter()
   const theme = useTheme()
@@ -63,8 +69,8 @@ export default function ReportChart({ spec, filters }: { spec: ChartSpec; filter
     )
 
     observer.observe(holder.current)
-    
-return () => observer.disconnect()
+
+    return () => observer.disconnect()
   }, [])
   const horizontal = ['rank', 'stack', 'group'].includes(spec.kind)
 
@@ -91,7 +97,10 @@ return () => observer.disconnect()
 
   const order = ['primary', 'info', 'warning', 'success', 'secondary', 'default', 'error']
   const color = (key: string | undefined, i: number) => tones[key ?? order[i % order.length]]
-  const chartColors = donut ? rows.map((r, i) => color(r.color, i)) : spec.series.map((s, i) => color(s.color, i))
+
+  const chartColors = donut
+    ? rows.map((r, i) => color(r.color, i))
+    : spec.series.map((s, i) => (spec.kind === 'heatmap' ? tones.primary : color(s.color, i)))
 
   const link = (row: ChartRow, index?: number) =>
     reportLink(
@@ -109,10 +118,41 @@ return () => observer.disconnect()
   const type = horizontal || spec.kind === 'column' ? 'bar' : spec.kind
   const labels = rows.map(row => row.label)
 
+  const showDataLabels =
+    ['rank', 'column'].includes(spec.kind) ||
+    (['area', 'line'].includes(spec.kind) && rows.length <= 12 && spec.series.length === 1)
+
+  const dataLabelColor = dark ? '#f2f1f6' : '#25364b'
+
+  async function download(format: 'png' | 'svg') {
+    setExportError('')
+    setSaving(true)
+
+    try {
+      const svg = drawing.current?.querySelector<SVGSVGElement>('svg.apexcharts-svg')
+
+      if (!svg || !svg.querySelector('.apexcharts-series')) throw new Error('กราฟกำลังโหลด กรุณาลองอีกครั้ง')
+
+      const legend = donut
+        ? rows.map((r, i) => ({ label: r.label + ' · ' + countText(r.values[0]), color: chartColors[i] }))
+        : spec.series
+            .filter(() => !box && spec.kind !== 'heatmap')
+            .map((s, i) => ({ label: s.name, color: chartColors[i] }))
+
+      const name = spec.title + (pages > 1 ? ' (' + (start + 1) + '–' + (start + rows.length) + ')' : '')
+
+      await saveChartImage(svg, format, name, legend, dark)
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'บันทึกภาพไม่สำเร็จ')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const series: ApexOptions['series'] = round
     ? rows.map(r => r.values[0] ?? 0)
     : box
-      ? [{ name: 'ชั่วโมง', data: rows.map((r, i) => ({ x: String(i + 1), y: r.values as number[] })) }]
+      ? [{ name: 'ชั่วโมง', data: rows.map(r => ({ x: r.label, y: r.values as number[] })) }]
       : spec.series.map((s, i) => ({ name: escapeHtml(s.name), data: rows.map(r => r.values[i]) }))
 
   const height = horizontal
@@ -134,7 +174,7 @@ return () => observer.disconnect()
       stacked: spec.kind === 'stack',
       zoom: { enabled: false },
       toolbar: {
-        show: true,
+        show: false,
         tools: {
           download: true,
           selection: false,
@@ -146,19 +186,7 @@ return () => observer.disconnect()
         },
         export: { svg: { filename: spec.title }, png: { filename: spec.title } }
       },
-      locales: [
-        {
-          name: 'th',
-          options: {
-            toolbar: {
-              exportToSVG: 'ดาวน์โหลด SVG',
-              exportToPNG: 'ดาวน์โหลด PNG',
-              exportToCSV: 'ดาวน์โหลด CSV',
-              download: 'ส่งออกกราฟ'
-            }
-          }
-        }
-      ],
+      locales: [thaiLocale],
       defaultLocale: 'th',
       events: {
         dataPointSelection: (_event, _chart, point) => {
@@ -173,16 +201,17 @@ return () => observer.disconnect()
     },
     theme: { mode: dark ? 'dark' : 'light' },
     colors: chartColors,
-    labels: round ? labels.map(escapeHtml) : undefined,
+    labels: round ? labels.map(escapeHtml) : [],
     grid: { borderColor: dark ? '#505161' : '#e0e5eb', strokeDashArray: 4, padding: { right: horizontal ? 12 : 0 } },
     stroke: { width: ['line', 'area'].includes(spec.kind) ? 3 : spec.kind === 'heatmap' ? 1 : 0, curve: 'straight' },
     markers: { size: ['line', 'area'].includes(spec.kind) ? 4 : 0, hover: { sizeOffset: 2 } },
     fill: { opacity: spec.kind === 'area' ? 0.18 : 1, type: 'solid' },
     dataLabels: {
-      enabled: spec.kind === 'rank' || spec.kind === 'column',
-      style: { fontSize: '11px' },
+      enabled: showDataLabels,
+      style: { fontSize: '12px', fontWeight: 600, colors: [dataLabelColor] },
+      offsetY: ['area', 'line'].includes(spec.kind) ? -14 : 0,
       formatter: v => (spec.kind === 'rank' ? countText(Number(v)) : numberText(Number(v))),
-      background: { enabled: true }
+      background: { enabled: false }
     },
     legend: {
       show: !round && spec.series.length > 1 && !box && spec.kind !== 'heatmap',
@@ -218,15 +247,21 @@ return () => observer.disconnect()
       labels: {
         trim: true,
         hideOverlappingLabels: true,
-        rotate: -35,
-        formatter: box ? v => shorten(labels[Number(v) - 1] ?? String(v), 24) : undefined
+        rotate: labels.length <= 6 ? 0 : small ? -55 : -35,
+        maxHeight: small ? 90 : 110,
+        formatter: v => {
+          const label = String(v).replace(' (ยังไม่สิ้นเดือน)', ' *')
+
+          return box ? shorten(label, 24) : label
+        }
       },
       tooltip: { enabled: false }
     },
     yaxis: {
       labels: {
         maxWidth: small ? 108 : 225,
-        formatter: horizontal ? v => shorten(String(v), small ? 13 : 31) : v => numberText(Number(v))
+        formatter:
+          horizontal || spec.kind === 'heatmap' ? v => shorten(String(v), small ? 13 : 31) : v => numberText(Number(v))
       }
     },
     tooltip: {
@@ -244,8 +279,7 @@ return () => observer.disconnect()
           ? row.values.map((v, j) => escapeHtml(spec.series[j].name) + ' ' + valueText(v)).join('<br/>')
           : escapeHtml(spec.series[i]?.name ?? '') + ' ' + countText(row.values[i])
 
-        
-return (
+        return (
           '<div style="padding:8px;max-width:300px;white-space:normal"><strong>' +
           escapeHtml(row.label) +
           '</strong><br/>' +
@@ -282,7 +316,7 @@ return (
       )}
       {rows.length ? (
         <>
-          <Box sx={{ minWidth: 0, mt: 2 }} aria-label={spec.title} role='img'>
+          <Box ref={drawing} sx={{ minWidth: 0, mt: 2 }} aria-label={spec.title} role='img'>
             {ready || full ? (
               <Plot
                 key={[start, dark, small, full].join('-')}
@@ -309,6 +343,20 @@ return (
               ))}
             </Stack>
           )}
+          <Stack direction='row' flexWrap='wrap' gap={1} sx={{ my: 2 }}>
+            {(['png', 'svg'] as const).map(format => (
+              <Button
+                key={format}
+                size='small'
+                variant='outlined'
+                disabled={saving || !ready}
+                onClick={() => download(format)}
+              >
+                บันทึก {format.toUpperCase()}
+              </Button>
+            ))}
+          </Stack>
+          {exportError && <Alert severity='error'>{exportError}</Alert>}
           {pages > 1 && (
             <Stack spacing={1} alignItems='center'>
               <Typography variant='caption'>
@@ -371,8 +419,7 @@ return (
     </>
   )
 
-  
-return (
+  return (
     <Card ref={holder} className='report-chart' variant='outlined'>
       {full ? (
         <Dialog fullScreen open onClose={() => setFull(false)} aria-labelledby={titleId}>

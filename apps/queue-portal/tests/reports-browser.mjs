@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import ExcelJS from 'exceljs'
 
@@ -17,8 +17,31 @@ page.on('pageerror', error => errors.push(error.message))
 page.on('console', message => {
   if (message.type() === 'error') errors.push(message.text())
 })
-const results = page.locator('#report-results')
+const results = page.locator('#workspace #report-results:visible')
 const count = async () => Number((await results.getByRole('status').first().textContent()).replace(/[^\d]/g, ''))
+
+async function verifyImage(card,format,title,save=false) {
+  const event=page.waitForEvent('download',{timeout:12000}).catch(async error=>{
+    throw new Error(title+' '+format+' · '+(await card.getByRole('alert').allTextContents()).join(' ')+' · '+error.message)
+  })
+  await card.getByRole('button',{name:'บันทึก '+format.toUpperCase(),exact:true}).click()
+  const file=await event
+  assert.equal(await file.failure(),null)
+  assert.ok(file.suggestedFilename().endsWith('.'+format))
+  const bytes=await readFile(await file.path())
+  if(format==='png'){
+    assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+    assert.ok(bytes.readUInt32BE(16)>100 && bytes.readUInt32BE(20)>100)
+    assert.ok(bytes.length>2500)
+  } else {
+    const xml=bytes.toString('utf8')
+    assert.ok(xml.includes(title))
+    assert.ok(xml.includes('apexcharts-series'))
+    assert.ok(!xml.includes('="NaN"'))
+    assert.equal(await page.evaluate(svg=>new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('parsererror')?.textContent ?? '',xml),'')
+  }
+  if(save) await file.saveAs('.portal-dev/qa/report-chart.'+format)
+}
 const browse = async employee => {
   await page.goto(origin + '/login')
   await page.getByRole('textbox', { name: 'รหัสพนักงาน' }).fill(employee)
@@ -35,24 +58,23 @@ try {
   await browse('TEST-M01')
   const total = await count()
   assert.ok(total > 0, 'existing development requests required')
-  const cards = page.locator('.report-chart')
+  const cards = page.locator('#workspace .report-chart:visible')
   for (const card of await cards.all()) {
     await card.scrollIntoViewIfNeeded()
-    if (!(await card.getByRole('alert').count())) await card.locator('.apexcharts-svg').waitFor()
+    if (!(await card.getByRole('alert').count())) {
+      await card.locator('.apexcharts-series').first().waitFor({state:'attached'})
+      const title=await card.getByRole('heading').textContent()
+      await verifyImage(card,'svg',title)
+      await verifyImage(card,'png',title)
+    }
   }
   console.log('Rendered report panels', await cards.count())
   const ranked = cards.filter({ has: page.getByRole('heading', { name: 'คำร้องตามระบบสารสนเทศ', exact: true }) })
   await ranked.scrollIntoViewIfNeeded()
   await ranked.getByRole('button', { name: /แสดงเต็มจอ/ }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.locator('.apexcharts-menu-icon').click()
-  const svg = page.waitForEvent('download')
-  await dialog.locator('.exportSVG').click()
-  assert.match((await svg).suggestedFilename(), /\.svg$/i)
-  await dialog.locator('.apexcharts-menu-icon').click()
-  const png = page.waitForEvent('download')
-  await dialog.locator('.exportPNG').click()
-  assert.match((await png).suggestedFilename(), /\.png$/i)
+  await verifyImage(dialog,'svg','คำร้องตามระบบสารสนเทศ',true)
+  await verifyImage(dialog,'png','คำร้องตามระบบสารสนเทศ',true)
   await dialog.getByRole('button', { name: /ปิดมุมมองเต็มจอ/ }).click()
   await ranked.locator('.apexcharts-bar-area').first().click()
   await page.waitForURL(url => url.searchParams.has('service'))
@@ -71,7 +93,7 @@ try {
   state.set('area', 'reports')
   for (const format of ['xlsx', 'csv', 'pdf', 'print']) {
     const response = await context.request.get(origin + '/api/export/' + format + '?' + state)
-    assert.equal(response.status(), 200)
+    assert.equal(response.status(), 200,format)
     if (format === 'xlsx') {
       const book = new ExcelJS.Workbook()
       await book.xlsx.load(await response.body())

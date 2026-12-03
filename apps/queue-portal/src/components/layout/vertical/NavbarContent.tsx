@@ -2,6 +2,7 @@
 import { Button, Tooltip, IconButton } from '@mui/material'
 
 import { usePortal } from '@/components/portal/ShellContext'
+import ModeDropdown from '@components/layout/shared/ModeDropdown'
 import NavToggle from './NavToggle'
 
 export default function NavbarContent() {
@@ -18,6 +19,7 @@ return (
         </span>
       </div>
       <div>
+        <ModeDropdown />
         <Button href='/profile' color='inherit'>
           <i className='ri-account-circle-line' />
           <span className='user-name'>{p.name}</span>
