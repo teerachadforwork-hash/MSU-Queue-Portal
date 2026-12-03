@@ -88,6 +88,7 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
     }),
     icon: ({ level }) => ({
       transition: `margin-inline-end ${transitionDuration}ms ease-in-out`,
+      color: 'var(--mui-palette-text-secondary)',
       ...(level === 0 && {
         fontSize: '1.375rem'
       }),

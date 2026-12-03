@@ -2,9 +2,20 @@
   --portal-navy: #17365d;
   --portal-gold: #d4af37;
 }
+html,
+body {
+  font-family: Sarabun, Tahoma, sans-serif;
+}
+body {
+  line-height: 1.6;
+}
 :focus-visible {
   outline: 3px solid var(--mui-palette-primary-main);
   outline-offset: 3px;
+}
+[data-dark] :focus-visible,
+[data-mui-color-scheme='dark'] :focus-visible {
+  outline-color: #93c5fd;
 }
 .skip {
   position: fixed;
@@ -76,8 +87,9 @@
 .topline > div {
   gap: 8px;
 }
-.topline i {
+.topline > div > i {
   font-size: 20px;
+  color: var(--mui-palette-primary-main);
 }
 .topline span {
   font-weight: 600;
@@ -98,18 +110,19 @@
   align-items: flex-start;
 }
 .eyebrow {
-  color: var(--mui-palette-text-secondary);
+  color: var(--mui-palette-primary-main);
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 0.9rem;
+  font-weight: 600;
 }
 .eyebrow i {
   font-size: 17px;
 }
 .page-title {
   font:
-    700 clamp(25px, 3vw, 36px) / 1.4 Sarabun,
+    700 clamp(26px, 3vw, 36px) / 1.25 Sarabun,
     sans-serif;
   color: var(--mui-palette-text-primary);
   margin: 6px 0 0;
@@ -133,11 +146,23 @@
   padding: 18px;
   display: grid;
   gap: 8px;
+  block-size: 100%;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+.metric-link:hover .metric,
+.metric-link:focus-visible .metric {
+  border-color: var(--mui-palette-primary-main);
+  box-shadow: 0 8px 22px rgb(23 54 93 / 0.1);
+  transform: translateY(-2px);
 }
 .metric strong {
-  font-size: 2rem;
+  font-size: clamp(2rem, 3vw, 2.25rem);
   line-height: 1.2;
   color: var(--mui-palette-text-primary);
+  font-variant-numeric: tabular-nums;
 }
 .icon-tile {
   width: 38px;
@@ -159,7 +184,7 @@
 }
 .metric-label {
   font-weight: 600;
-  color: var(--mui-palette-text-secondary);
+  color: var(--mui-palette-text-primary);
 }
 .two,
 .form-grid,
@@ -181,7 +206,11 @@
 }
 .table-scroll th {
   white-space: nowrap;
-  color: var(--mui-palette-text-secondary);
+  color: var(--mui-palette-text-primary);
+  background: var(--mui-palette-action-selected);
+  font-weight: 700;
+}
+.table-scroll tbody tr:hover {
   background: var(--mui-palette-action-hover);
 }
 .ticket-ref {
@@ -373,7 +402,7 @@ a.text-link:hover {
   gap: 6px;
 }
 .section-title {
-  font-size: 1.19rem;
+  font-size: 1.25rem;
   color: var(--mui-palette-text-primary);
   margin-bottom: 14px;
   font-weight: 700;
@@ -444,6 +473,9 @@ a.text-link:hover {
     padding: 16px;
   }
   .topline {
+    gap: 4px;
+  }
+  .topline > div:last-child {
     gap: 4px;
   }
   .actions {

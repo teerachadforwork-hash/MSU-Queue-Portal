@@ -54,7 +54,7 @@ export async function login(employee: string, proof: string) {
   })
 }
 
-export async function current(db: DB = pool()) {
+export async function current(db?: DB) {
   if (!mockEnabled()) return null
   const token = (await cookies()).get(cookieName)?.value
 
@@ -67,7 +67,7 @@ export async function current(db: DB = pool()) {
       personFrom +
       ' JOIN sessions t ON t.employee=d.id WHERE t.digest=$1 AND t.expires>now() AND d.active',
     [hash(token)],
-    db
+    db ?? pool()
   )
 
   
