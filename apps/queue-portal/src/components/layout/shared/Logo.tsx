@@ -1,13 +1,9 @@
+import Image from 'next/image'
+
 export default function Logo() {
   return (
-    <div className='wordmark'>
-      <span className='brand-symbol' aria-hidden='true'>
-        <i className='ri-stack-line' />
-      </span>
-      <span>
-        MSU <b>Queue</b>
-        <small>กองแผนงาน</small>
-      </span>
-    </div>
+    <span className='brand-logo'>
+      <Image src='/images/msu-secondary-logo.png' alt='มหาวิทยาลัยมหาสารคาม' width={877} height={418} />
+    </span>
   )
 }

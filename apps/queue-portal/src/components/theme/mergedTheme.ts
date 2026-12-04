@@ -49,11 +49,35 @@ export default function mergedTheme(settings: Settings, mode: SystemMode, direct
     },
     components: {
       MuiCard: {
-        styleOverrides: { root: { boxShadow: 'none', border: '1px solid var(--mui-palette-divider)' } }
+        styleOverrides: {
+          root: {
+            backgroundColor: 'var(--mui-palette-background-paper)',
+            boxShadow: '0 2px 10px rgb(16 24 40 / 0.04)',
+            border: '1px solid var(--mui-palette-divider)'
+          }
+        }
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
-        styleOverrides: { root: { textTransform: 'none', fontWeight: 600 } }
+        styleOverrides: {
+          root: {
+            textTransform: 'none',
+            fontWeight: 600,
+            transition: 'color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease'
+          },
+          contained: {
+            '&:not(.Mui-disabled):hover': {
+              boxShadow: '0 3px 10px rgb(23 54 93 / 0.16)'
+            }
+          }
+        }
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: {
+            transition: 'color 150ms ease, background-color 150ms ease'
+          }
+        }
       },
       MuiTableCell: {
         styleOverrides: {

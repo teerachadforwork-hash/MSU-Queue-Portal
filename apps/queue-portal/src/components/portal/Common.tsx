@@ -16,11 +16,11 @@ export function Header({ title, section, children }: { title: string; section: s
     <header className='caption-row'>
       <div>
         <div className='eyebrow'>
-          <i className='ri-layout-grid-line' /> {section}
+          <i aria-hidden='true' className='ri-layout-grid-line' /> {section}
         </div>
         <h1 className='page-title'>{title}</h1>
       </div>
-      <div className='actions'>{children}</div>
+      {children && <div className='actions'>{children}</div>}
     </header>
   )
 }
@@ -96,29 +96,54 @@ export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
   ]
 
   return items.length ? (
-    <div className='table-scroll'>
-      <Table size='small'>
-        <TableHead>
-          <TableRow>
+    <div className='table-scroll request-table'>
+      <Table size='small' role='table' aria-label='รายการคำร้อง'>
+        <TableHead role='rowgroup'>
+          <TableRow role='row'>
             {columns.map(k => (
-              <TableCell key={k}>{k}</TableCell>
+              <TableCell key={k} scope='col' role='columnheader'>
+                {k}
+              </TableCell>
             ))}
           </TableRow>
         </TableHead>
-        <TableBody>
+        <TableBody role='rowgroup'>
           {items.map(r => (
-            <TableRow key={r.id}>
-              <TableCell>
-                <a className='ticket-ref' href={(view === 'admin' ? '/admin' : '') + '/requests/' + r.id}>
+            <TableRow key={r.id} role='row'>
+              <TableCell role='cell' className='request-title'>
+                <Link className='ticket-ref' href={(view === 'admin' ? '/admin' : '') + '/requests/' + r.id}>
                   {r.id}
-                </a>
+                  <span className='sr-only'>{' ' + r.subject}</span>
+                </Link>
                 <div>{r.subject}</div>
               </TableCell>
-              <TableCell>{r.service}</TableCell>
-              <TableCell>{thaiDate(r.entered)}</TableCell>
-              {view === 'admin' && <TableCell>{priorities[r.priority]}</TableCell>}
-              <TableCell>{r.position ?? '—'}</TableCell>
-              <TableCell>
+              <TableCell role='cell'>
+                <span className='cell-label' aria-hidden='true'>
+                  ระบบสารสนเทศ
+                </span>
+                {r.service}
+              </TableCell>
+              <TableCell role='cell'>
+                <span className='cell-label' aria-hidden='true'>
+                  วันที่แจ้ง
+                </span>
+                {thaiDate(r.entered)}
+              </TableCell>
+              {view === 'admin' && (
+                <TableCell role='cell'>
+                  <span className='cell-label' aria-hidden='true'>
+                    ความสำคัญ
+                  </span>
+                  {priorities[r.priority]}
+                </TableCell>
+              )}
+              <TableCell role='cell'>
+                <span className='cell-label' aria-hidden='true'>
+                  คิวจริง
+                </span>
+                {r.position ?? '—'}
+              </TableCell>
+              <TableCell role='cell' className='request-status'>
                 <StatusChip status={r.status} />
               </TableCell>
             </TableRow>

@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { ReactNode, FormEvent } from 'react'
 
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
@@ -26,26 +26,27 @@ export function PostForm({
   const [busy, setBusy] = useState(false),
     [open, setOpen] = useState(false)
 
+  const descriptionId = useId()
+
   function send(event: FormEvent) {
     if (locked.current) {
       event.preventDefault()
-      
-return
+
+      return
     }
 
     if (confirm && !approved.current) {
       event.preventDefault()
       setOpen(true)
-      
-return
+
+      return
     }
 
     locked.current = true
     setBusy(true)
   }
 
-  
-return (
+  return (
     <>
       <form
         ref={ref}
@@ -63,11 +64,13 @@ return (
         {children}
         {busy && <span role='status'>กำลังบันทึก…</span>}
       </form>
-      <Dialog open={open} onClose={() => setOpen(false)}>
+      <Dialog aria-describedby={descriptionId} open={open} onClose={() => setOpen(false)}>
         <DialogTitle>ยืนยันการดำเนินการ</DialogTitle>
-        <DialogContent>{confirm}</DialogContent>
+        <DialogContent id={descriptionId}>{confirm}</DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpen(false)}>กลับไปตรวจสอบ</Button>
+          <Button autoFocus onClick={() => setOpen(false)}>
+            กลับไปตรวจสอบ
+          </Button>
           <Button
             variant='contained'
             onClick={() => {
@@ -85,19 +88,23 @@ return (
 }
 
 export function Select({
+  id,
   name,
   label,
   options,
   value = '',
   required = false,
+  disabled = false,
   empty = 'ทั้งหมด',
   onChange
 }: {
+  id?: string
   name: string
   label: string
   options: { id: string; name: string }[]
   value?: string
   required?: boolean
+  disabled?: boolean
   empty?: string
   onChange?: (v: string) => void
 }) {
@@ -106,9 +113,11 @@ export function Select({
       select
       fullWidth
       size='small'
+      id={id}
       name={name}
       label={label}
       required={required}
+      disabled={disabled}
       defaultValue={value}
       onChange={e => onChange?.(e.target.value)}
       slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}

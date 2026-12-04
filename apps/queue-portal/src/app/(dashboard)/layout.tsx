@@ -11,15 +11,14 @@ import { ShellContext } from '@/components/portal/ShellContext'
 export default async function Layout({ children }: ChildrenType) {
   const p = await requireUser()
 
-  
-return (
+  return (
     <Providers direction='ltr'>
       <ShellContext value={{ name: p.name, role: p.role, groups: navigation(p) }}>
         <a href='#workspace' className='skip'>
           ข้ามไปยังเนื้อหา
         </a>
         <VerticalLayout navigation={<Navigation mode={await getMode()} />} navbar={<Navbar />}>
-          <div id='workspace' className='workspace'>
+          <div id='workspace' tabIndex={-1} className='workspace'>
             {children}
           </div>
         </VerticalLayout>

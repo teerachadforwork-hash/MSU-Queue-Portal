@@ -73,9 +73,10 @@ const CustomThemeProvider = (props: Props) => {
         dark: {
           palette: {
             primary: {
-              main: settings.primaryColor,
-              light: lighten(settings.primaryColor as string, 0.2),
-              dark: darken(settings.primaryColor as string, 0.1)
+              main: lighten(settings.primaryColor as string, 0.65),
+              contrastText: '#101C2E',
+              light: lighten(settings.primaryColor as string, 0.8),
+              dark: lighten(settings.primaryColor as string, 0.48)
             }
           }
         }

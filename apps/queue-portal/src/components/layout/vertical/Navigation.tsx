@@ -5,15 +5,17 @@ import { useEffect, useRef } from 'react'
 
 // Next Imports
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 
 // MUI Imports
+import IconButton from '@mui/material/IconButton'
 import { styled, useColorScheme, useTheme } from '@mui/material/styles'
 
 // Type Imports
 import type { Mode } from '@core/types'
 
 // Component Imports
-import VerticalNav, { NavHeader, NavCollapseIcons } from '@menu/vertical-menu'
+import VerticalNav, { NavHeader } from '@menu/vertical-menu'
 import VerticalMenu from './VerticalMenu'
 import Logo from '@components/layout/shared/Logo'
 
@@ -52,6 +54,7 @@ const Navigation = (props: Props) => {
 
   // Hooks
   const verticalNavOptions = useVerticalNav()
+  const pathname = usePathname()
   const { updateSettings, settings } = useSettings()
   const { mode: muiMode, systemMode: muiSystemMode } = useColorScheme()
   const theme = useTheme()
@@ -60,7 +63,10 @@ const Navigation = (props: Props) => {
   const shadowRef = useRef(null)
 
   // Vars
-  const { isCollapsed, isHovered, collapseVerticalNav, isBreakpointReached } = verticalNavOptions
+  const { isCollapsed, isHovered, collapseVerticalNav, isBreakpointReached, isToggled, toggleVerticalNav } =
+    verticalNavOptions
+
+  const compact = isCollapsed && !isHovered && !isBreakpointReached
   const isSemiDark = settings.semiDark
 
   const currentMode = muiMode === 'system' ? muiSystemMode : muiMode || mode
@@ -96,6 +102,12 @@ const Navigation = (props: Props) => {
     // Sidebar Vertical Menu
     <VerticalNav
       customStyles={navigationCustomStyles(verticalNavOptions, theme)}
+      id='portal-nav'
+      aria-label='เมนูหลัก'
+      inert={isBreakpointReached && !isToggled}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && isToggled) toggleVerticalNav(false)
+      }}
       collapsedWidth={68}
       backgroundColor='var(--mui-palette-background-default)'
       // eslint-disable-next-line lines-around-comment
@@ -108,18 +120,26 @@ const Navigation = (props: Props) => {
     >
       {/* Nav Header including Logo & nav toggle icons  */}
       <NavHeader>
-        <Link href='/'>
-          <Logo />
-        </Link>
-        {!(isCollapsed && !isHovered) && (
-          <NavCollapseIcons
-            lockedIcon={<i className='ri-radio-button-line text-xl' />}
-            unlockedIcon={<i className='ri-checkbox-blank-circle-line text-xl' />}
-            closeIcon={<i className='ri-close-line text-xl' />}
-            className='text-textSecondary'
-            onClick={() => updateSettings({ layout: !isCollapsed ? 'collapsed' : 'vertical' })}
-          />
+        {!compact && (
+          <Link href={pathname.startsWith('/admin') ? '/admin' : '/home'} aria-label='กลับหน้าหลัก'>
+            <Logo />
+          </Link>
         )}
+        <IconButton
+          aria-label={isBreakpointReached ? 'ปิดเมนูหลัก' : isCollapsed ? 'ขยายเมนูหลัก' : 'ย่อเมนูหลัก'}
+          onClick={() =>
+            isBreakpointReached
+              ? toggleVerticalNav(false)
+              : updateSettings({ layout: isCollapsed ? 'vertical' : 'collapsed' })
+          }
+        >
+          <i
+            aria-hidden='true'
+            className={
+              isBreakpointReached ? 'ri-close-line' : isCollapsed ? 'ri-menu-unfold-line' : 'ri-menu-fold-line'
+            }
+          />
+        </IconButton>
       </NavHeader>
       <StyledBoxForShadow ref={shadowRef} />
       <VerticalMenu scrollMenu={scrollMenu} />

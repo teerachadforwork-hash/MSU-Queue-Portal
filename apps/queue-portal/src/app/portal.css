@@ -41,7 +41,6 @@ body {
 .flow > * {
   min-width: 0;
 }
-.wordmark,
 .topline,
 .topline > div,
 .actions,
@@ -50,35 +49,28 @@ body {
   align-items: center;
   gap: 12px;
 }
-.wordmark {
-  font:
-    700 22px/1.1 Sarabun,
-    sans-serif;
-  color: var(--mui-palette-text-primary);
-  white-space: nowrap;
+.brand-logo {
+  display: grid;
+  place-items: center;
+  inline-size: 154px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  background-color: #fff;
+  padding: 5px 7px;
+  line-height: 0;
 }
-.wordmark b {
-  font-weight: 400;
-}
-.wordmark small {
+.brand-logo img {
   display: block;
-  font: 600 12px Sarabun;
-  color: var(--mui-palette-text-secondary);
-  letter-spacing: 0.03em;
-  margin-top: 4px;
+  max-inline-size: 100%;
+  inline-size: 100%;
+  block-size: auto;
+  object-fit: contain;
+  object-position: center;
 }
-.brand-symbol,
 .icon-tile {
   display: inline-grid;
   place-items: center;
   border-radius: 10px;
-}
-.brand-symbol {
-  background: #17365d;
-  color: white;
-  width: 42px;
-  height: 42px;
-  border-bottom: 3px solid #d4af37;
 }
 .topline {
   width: 100%;
@@ -133,6 +125,11 @@ body {
 .panel {
   padding: clamp(16px, 2vw, 26px);
 }
+.panel > .section-title {
+  padding-block-end: 12px;
+  margin-block-end: 18px;
+  border-block-end: 1px solid var(--mui-palette-divider);
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -145,7 +142,8 @@ body {
 .metric {
   padding: 18px;
   display: grid;
-  gap: 8px;
+  align-content: start;
+  gap: 6px;
   block-size: 100%;
   transition:
     border-color 160ms ease,
@@ -170,15 +168,15 @@ body {
   background: var(--mui-palette-primary-lightOpacity);
   color: var(--mui-palette-primary-main);
 }
-.metric:nth-child(4n + 2) .icon-tile {
+.metric-link:nth-child(4n + 2) .icon-tile {
   background: var(--mui-palette-warning-lightOpacity);
   color: var(--mui-palette-warning-main);
 }
-.metric:nth-child(4n + 3) .icon-tile {
+.metric-link:nth-child(4n + 3) .icon-tile {
   background: var(--mui-palette-info-lightOpacity);
   color: var(--mui-palette-info-main);
 }
-.metric:nth-child(4n) .icon-tile {
+.metric-link:nth-child(4n) .icon-tile {
   background: var(--mui-palette-success-lightOpacity);
   color: var(--mui-palette-success-main);
 }
@@ -204,6 +202,9 @@ body {
 .table-scroll {
   overflow: auto;
 }
+.table-scroll tbody tr {
+  transition: background-color 150ms ease;
+}
 .table-scroll th {
   white-space: nowrap;
   color: var(--mui-palette-text-primary);
@@ -224,6 +225,16 @@ a.text-link:hover {
 .text-link {
   color: var(--mui-palette-primary-main);
   font-weight: 600;
+  transition: color 150ms ease;
+}
+.MuiOutlinedInput-notchedOutline {
+  transition:
+    border-color 150ms ease,
+    border-width 150ms ease;
+}
+.MuiButton-root,
+.MuiIconButton-root {
+  -webkit-tap-highlight-color: transparent;
 }
 .stat-bars {
   display: grid;
@@ -297,68 +308,89 @@ a.text-link:hover {
   color: var(--mui-palette-text-secondary);
 }
 .login-page {
-  min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.1fr);
-  background: var(--mui-palette-background-default);
-  width: 100%;
+  min-block-size: 100dvh;
+  inline-size: 100%;
+  grid-template-columns: minmax(0, 1.2fr) minmax(380px, 0.85fr);
 }
 .login-brand {
   position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  align-items: center;
   overflow: hidden;
-  background: #17365d;
-  color: white;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 100%;
-  padding: clamp(32px, 6vw, 100px);
+  padding: clamp(32px, 5vw, 84px) clamp(32px, 6vw, 96px) 0;
+  color: #17365d;
+  background: #edf2f8 url('/images/pages/auth-v2-mask-light.png') no-repeat center bottom / 100% auto;
 }
-.login-brand .wordmark,
-.login-brand .wordmark small {
-  color: white;
+[data-dark] .login-brand,
+[data-mui-color-scheme='dark'] .login-brand {
+  color: var(--mui-palette-text-primary);
+  background-color: var(--mui-palette-background-paper);
+  background-image: url('/images/pages/auth-v2-mask-dark.png');
 }
-.login-brand .brand-symbol {
-  background: #2c4e77;
+.login-brand .brand-logo {
+  inline-size: clamp(112px, 11vw, 160px);
+}
+.login-brand-copy {
+  align-self: end;
+  padding-block: clamp(32px, 6vh, 72px) 22px;
+}
+.login-brand-copy::before,
+.banner-section::before {
+  content: '';
+  display: inline-block;
+  inline-size: 32px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--portal-gold);
 }
 .login-brand h1 {
-  color: white;
-  font: 700 clamp(32px, 4vw, 62px) / 1.35 Sarabun;
+  margin-block: 12px;
+  font-size: clamp(2.4rem, 4vw, 4.5rem);
+  line-height: 1.24;
+  font-weight: 700;
+  color: inherit;
 }
-.login-brand p {
-  color: #dce6ee;
-  font-size: 1.1rem;
-  margin-top: 16px;
+.login-brand-copy p {
+  font-size: 1.05rem;
 }
-.login-brand:after {
-  content: '';
-  position: absolute;
-  bottom: 13%;
-  right: -16%;
-  width: 65%;
-  height: 24%;
-  transform: skewY(-26deg);
-  border: 1px solid #7188a2;
-  border-left: 0;
-  box-shadow:
-    0 22px 0 -1px #17365d,
-    0 23px #7188a2,
-    0 45px 0 -1px #17365d,
-    0 46px #7188a2;
-  opacity: 0.4;
-  pointer-events: none;
+.login-illustration {
+  justify-self: end;
+  inline-size: min(100%, 470px, 47vh);
+  block-size: auto;
 }
 .login-form {
   display: grid;
   place-items: center;
-  padding: 32px;
+  padding: clamp(28px, 5vw, 76px);
+  background: var(--mui-palette-background-paper);
 }
-.login-form > div {
-  width: min(100%, 430px);
+.login-panel {
+  inline-size: min(100%, 408px);
+  gap: 24px;
 }
-.login-brand footer {
-  font-size: 0.9rem;
-  color: #e8d590;
+.login-heading {
+  display: grid;
+  gap: 8px;
+}
+.login-heading .icon-tile {
+  margin-block-end: 6px;
+}
+.login-heading h2 {
+  color: var(--mui-palette-text-primary);
+  font-size: 2rem;
+  line-height: 1.35;
+}
+.demo-accounts {
+  border-block-start: 1px solid var(--mui-palette-divider);
+  padding-block-start: 10px;
+}
+.demo-accounts .MuiButton-root {
+  justify-content: space-between;
+  gap: 12px;
+  text-align: start;
 }
 .standalone {
   margin: auto;
@@ -367,7 +399,7 @@ a.text-link:hover {
 }
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
   gap: 16px;
 }
 .meta-grid dt {
@@ -429,6 +461,7 @@ a.text-link:hover {
     block-size: 100%;
     inset-block-start: 0;
     inset-inline-start: -260px;
+    visibility: hidden;
     z-index: 100;
   }
 }
@@ -445,24 +478,6 @@ a.text-link:hover {
   }
 }
 @media (max-width: 650px) {
-  .login-page {
-    grid-template-columns: 1fr;
-  }
-  .login-brand {
-    padding: 26px;
-    gap: 22px;
-  }
-  .login-brand footer,
-  .login-brand:after,
-  .user-name {
-    display: none;
-  }
-  .login-brand h1 {
-    font-size: 26px;
-  }
-  .login-form {
-    padding: 24px;
-  }
   .form-grid {
     grid-template-columns: 1fr;
   }
@@ -499,6 +514,16 @@ a.text-link:hover {
   }
   .table-scroll {
     overflow: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 .manage-table {
@@ -558,4 +583,235 @@ details[open] > summary {
   padding: 4px 8px;
   background: var(--mui-palette-background-paper);
   font: inherit;
+}
+
+.dashboard-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: clamp(22px, 3vw, 40px);
+  border-radius: var(--mui-shape-borderRadius);
+  background: linear-gradient(110deg, var(--mui-palette-primary-dark), var(--mui-palette-primary-main));
+  color: var(--mui-palette-primary-contrastText);
+}
+.banner-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+.banner-section::before {
+  inline-size: 24px;
+  block-size: 3px;
+}
+.dashboard-banner .page-title {
+  color: inherit;
+  margin-block: 8px;
+}
+.dashboard-banner .MuiButton-root {
+  background: var(--mui-palette-primary-contrastText);
+  color: var(--mui-palette-primary-main);
+}
+.dashboard-banner .MuiButton-root:hover {
+  opacity: 0.9;
+}
+.dashboard-banner :focus-visible {
+  outline-color: var(--mui-palette-primary-contrastText);
+}
+.summary-heading {
+  align-items: center;
+}
+.summary-heading .section-title {
+  margin: 0;
+}
+.metric-arrow {
+  color: var(--mui-palette-text-secondary);
+  font-size: 1rem;
+}
+.metric-label {
+  font-weight: 600;
+}
+.extra-metrics summary {
+  color: var(--mui-palette-primary-main);
+}
+.panel .view-all {
+  margin-block-start: 12px;
+}
+.request-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(235px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.request-layout > *,
+.form-grid > *,
+.filter-grid > * {
+  min-inline-size: 0;
+}
+.request-title,
+.page-title,
+.section-title {
+  overflow-wrap: anywhere;
+}
+.cell-label {
+  display: none;
+}
+.workspace {
+  scroll-margin-block-start: 84px;
+}
+.ts-vertical-nav-header {
+  min-block-size: 76px;
+}
+.ts-vertical-nav-header .brand-logo {
+  inline-size: 116px;
+}
+.ts-vertical-nav-root.ts-collapsed:not(.ts-hovered) .ts-vertical-nav-header {
+  justify-content: center;
+  padding-inline: 0;
+}
+.MuiButtonBase-root.Mui-focusVisible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--mui-palette-primary-main);
+  outline-offset: 2px;
+}
+.ts-menu-button:focus-visible {
+  outline-offset: -3px;
+}
+@media (max-width: 900px) {
+  .request-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .login-brand {
+    grid-template-rows: auto;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px max(20px, calc((100vw - 408px) / 2));
+    background-image: none;
+  }
+  .login-brand .brand-logo {
+    inline-size: 86px;
+  }
+  .login-brand-copy {
+    align-self: center;
+    padding: 0;
+  }
+  .login-brand-copy::before,
+  .login-illustration,
+  .login-brand br {
+    display: none;
+  }
+  .login-brand h1 {
+    margin: 0;
+    font-size: 1.2rem;
+    line-height: 1.4;
+  }
+  .login-brand-copy p {
+    margin-block-start: 4px;
+    font-size: 0.875rem;
+  }
+  .login-form {
+    align-items: start;
+    padding: 34px 20px;
+  }
+  .user-name {
+    display: none;
+  }
+  .topline .profile-link {
+    min-inline-size: 44px;
+    padding-inline: 8px;
+  }
+}
+@media screen and (max-width: 700px) {
+  .request-table {
+    overflow: visible;
+  }
+  .request-table table,
+  .request-table tbody {
+    display: block;
+  }
+  .request-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .request-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    padding-block: 15px;
+    border-block-end: 1px solid var(--mui-palette-divider);
+  }
+  .request-table tbody tr:first-child {
+    padding-block-start: 0;
+  }
+  .request-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .request-table .request-title {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    color: var(--mui-palette-text-primary);
+  }
+  .request-table .ticket-ref {
+    display: inline-block;
+    padding-block: 3px;
+  }
+  .cell-label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--mui-palette-text-secondary);
+  }
+  .request-status {
+    align-self: end;
+  }
+  .request-table .MuiChip-root {
+    max-inline-size: 100%;
+    height: auto;
+  }
+  .request-table .MuiChip-label {
+    white-space: normal;
+  }
+  .summary-heading {
+    gap: 18px;
+  }
+}
+@media (max-width: 550px) {
+  .topline .office-name {
+    display: none;
+  }
+  .topline .MuiIconButton-root {
+    min-inline-size: 40px;
+    min-block-size: 40px;
+  }
+  .topline > div {
+    gap: 2px;
+  }
+  .dashboard-banner {
+    gap: 16px;
+  }
+}
+@media (max-width: 390px) {
+  .topline > div > .ri-government-line {
+    display: none;
+  }
+  .metrics {
+    gap: 9px;
+  }
+  .metric-label {
+    overflow-wrap: anywhere;
+  }
 }

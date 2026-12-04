@@ -25,6 +25,7 @@ import { useColorScheme } from '@mui/material/styles'
 import type { ApexOptions } from 'apexcharts'
 import thaiLocale from 'apexcharts/dist/locales/th.json'
 
+import styles from './reports.module.css'
 import type { ChartSpec, ChartRow } from '@/domain/report-charts'
 import { numberText, percent, reportLink } from '@/domain/report'
 import type { Filters } from '@/domain/report'
@@ -420,10 +421,10 @@ export default function ReportChart({ spec, filters }: { spec: ChartSpec; filter
   )
 
   return (
-    <Card ref={holder} className='report-chart' variant='outlined'>
+    <Card ref={holder} className={'report-chart ' + styles.chart} variant='outlined'>
       {full ? (
         <Dialog fullScreen open onClose={() => setFull(false)} aria-labelledby={titleId}>
-          <Box className='report-chart' sx={{ m: 'auto', width: '100%', maxWidth: 1400 }}>
+          <Box className={'report-chart ' + styles.chart} sx={{ m: 'auto', width: '100%', maxWidth: 1400 }}>
             {body}
           </Box>
         </Dialog>

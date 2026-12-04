@@ -144,6 +144,7 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
       <MenuButton
         className={classnames(menuClasses.button, { [menuClasses.active]: active })}
         component={component}
+        aria-current={active ? 'page' : undefined}
         tabIndex={disabled ? -1 : 0}
         {...rest}
         onClick={e => {

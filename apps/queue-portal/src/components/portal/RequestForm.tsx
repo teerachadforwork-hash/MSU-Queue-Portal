@@ -35,11 +35,11 @@ export function RequestForm({
 }) {
   const [service, setService] = useState(initial?.service_id ?? '')
 
-  const edits = initial?.edit,
-    selected = services.find(s => s.id === service)
+  const edits = initial?.edit
+  const selected = services.find(s => s.id === service)
+  const availableCategories = categories.filter(c => selected?.categories.includes(c.id))
 
-  
-return (
+  return (
     <PostForm
       action={edits ? 'update' : 'create'}
       back={back}
@@ -52,9 +52,15 @@ return (
     >
       <div className='form-grid'>
         {edits ? (
-          <TextField label='ระบบสารสนเทศ' value={selected?.name ?? service} slotProps={{ input: { readOnly: true } }} />
+          <TextField
+            id='request-service'
+            label='ระบบสารสนเทศ'
+            value={selected?.name ?? service}
+            slotProps={{ input: { readOnly: true } }}
+          />
         ) : (
           <Select
+            id='request-service'
             name='service'
             label='ระบบสารสนเทศ'
             required
@@ -66,15 +72,18 @@ return (
         )}
         <Select
           key={service}
+          id='request-category'
           required
           name='category'
           label='ประเภทคำร้อง'
-          empty='เลือกประเภทคำร้อง'
+          disabled={!availableCategories.length}
+          empty={!selected ? 'เลือกระบบสารสนเทศก่อน' : 'เลือกประเภทคำร้อง'}
           value={initial?.service_id === service ? initial.category_id : ''}
-          options={categories.filter(c => selected?.categories.includes(c.id))}
+          options={availableCategories}
         />
       </div>
       <TextField
+        id='request-subject'
         required
         name='subject'
         label='หัวข้อคำร้อง'
@@ -82,6 +91,7 @@ return (
         defaultValue={initial?.subject}
       />
       <TextField
+        id='request-description'
         required
         multiline
         minRows={4}
@@ -91,6 +101,7 @@ return (
         defaultValue={initial?.description}
       />
       <TextField
+        id='request-files'
         name='files'
         type='file'
         label='ไฟล์แนบ (ถ้ามี)'
@@ -100,9 +111,10 @@ return (
           htmlInput: { multiple: true, accept: policy.file_types.map(t => '.' + t).join(',') }
         }}
       />
+      {selected && !availableCategories.length && <Alert severity='info'>ระบบนี้ยังไม่มีประเภทคำร้องที่เปิดรับ</Alert>}
       {!services.length && <Alert severity='info'>ยังไม่มีระบบที่พร้อมรับคำร้อง</Alert>}
       <div className='actions'>
-        <Button variant='contained' type='submit' disabled={!selected}>
+        <Button variant='contained' type='submit' disabled={!availableCategories.length}>
           {edits ? 'บันทึกการแก้ไข' : 'ส่งคำร้อง'}
         </Button>
         <Button href={edits ? '/requests/' + initial?.id : '/requests'}>กลับรายการ</Button>

@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import { Button, Card, TextField } from '@mui/material'
 
-import { Header, Panel, RequestTable, Denied } from './Common'
+import { Panel, RequestTable, Denied } from './Common'
 import { requireUser } from '@/server/auth'
 import { fiscalPeriod, priorities, statuses, tracking, thaiDate } from '@/domain/model'
 import { summaries, ticketList } from '@/server/query'
@@ -154,57 +154,80 @@ export default async function Dashboard({ view, params }: { view: View; params: 
       }
     )
 
+  const metrics = (items: typeof cards) => (
+    <div className='metrics'>
+      {items.map(({ label, count, icon, href }) => (
+        <Link key={label} href={href} className='metric-link'>
+          <Card className='metric'>
+            <div className='caption-row'>
+              <span className='icon-tile'>
+                <i aria-hidden='true' className={'ri-' + icon + '-line'} />
+              </span>
+              <i aria-hidden='true' className='metric-arrow ri-arrow-right-up-line' />
+            </div>
+            <strong>{count.toLocaleString('th-TH')}</strong>
+            <span className='metric-label'>{label}</span>
+          </Card>
+        </Link>
+      ))}
+    </div>
+  )
+
   return (
     <div className='flow'>
-      <Header
-        title={admin ? 'ภาพรวมการให้บริการ' : 'ภาพรวมคำร้องของฉัน'}
-        section={admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}
-      >
+      <header className='dashboard-banner'>
+        <div>
+          <div className='banner-section'>{admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}</div>
+          <h1 className='page-title'>{admin ? 'ภาพรวมการให้บริการ' : 'ภาพรวมคำร้องของฉัน'}</h1>
+          <p>
+            {p.name} · {thaiDate(new Date())}
+          </p>
+        </div>
         <Button
           variant='contained'
           href={admin ? '/admin/queue' : '/requests/new'}
-          startIcon={<i className={admin ? 'ri-list-ordered' : 'ri-add-line'} />}
+          startIcon={<i aria-hidden='true' className={admin ? 'ri-list-ordered' : 'ri-add-line'} />}
         >
           {admin ? 'เปิดคิวงาน' : 'ส่งคำร้องใหม่'}
         </Button>
-      </Header>
-      <div className='caption-row'>
-        <p className='subtle'>
-          {thaiDate(new Date())} · {p.name}
-        </p>
-        <form className='actions'>
-          <TextField
-            id='dashboard-fiscal-year'
-            label='ปีงบประมาณ'
-            type='number'
-            size='small'
-            name='year'
-            defaultValue={year}
-            sx={{ width: 135 }}
-          />
-          <Button type='submit' variant='outlined'>
-            แสดงผล
-          </Button>
-        </form>
-      </div>
-      <div className='metrics'>
-        {cards.map(({ label, count, icon, href }) => (
-          <Link key={label} href={href} className='metric-link'>
-            <Card className='metric'>
-              <div className='caption-row'>
-                <span className='metric-label'>{label}</span>
-                <span className='icon-tile'>
-                  <i aria-hidden='true' className={'ri-' + icon + '-line'} />
-                </span>
-              </div>
-              <strong>{count.toLocaleString('th-TH')}</strong>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      </header>
+      <section className='flow' aria-labelledby='summary-title'>
+        <div className='caption-row summary-heading'>
+          <h2 id='summary-title' className='section-title'>
+            สรุปคำร้องประจำปี
+          </h2>
+          <form className='actions'>
+            <TextField
+              id='dashboard-fiscal-year'
+              label='ปีงบประมาณ'
+              type='number'
+              size='small'
+              name='year'
+              defaultValue={year}
+              sx={{ width: 135 }}
+            />
+            <Button type='submit' variant='outlined'>
+              แสดงผล
+            </Button>
+          </form>
+        </div>
+        {metrics(cards.slice(0, 4))}
+        {admin && (
+          <details className='extra-metrics'>
+            <summary>สถานะงานเพิ่มเติม</summary>
+            {metrics(cards.slice(4))}
+          </details>
+        )}
+      </section>
       <Panel title='คำร้องล่าสุด'>
         <RequestTable items={list.items.slice(0, 5)} view={view} />
-        <Button href={admin ? '/admin/requests' : '/requests'}>ดูคำร้องทั้งหมด</Button>
+        <Button
+          className='view-all'
+          href={href('requests')}
+          endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
+        >
+          ดูคำร้องทั้งหมด
+        </Button>
       </Panel>
       <Charts
         data={data}

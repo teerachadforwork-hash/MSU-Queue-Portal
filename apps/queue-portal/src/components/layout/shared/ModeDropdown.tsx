@@ -1,123 +1,60 @@
 'use client'
 
-// React Imports
-import { useRef, useState } from 'react'
+import { useId, useState } from 'react'
 
-// MUI Imports
-import Tooltip from '@mui/material/Tooltip'
-import IconButton from '@mui/material/IconButton'
-import Popper from '@mui/material/Popper'
-import Fade from '@mui/material/Fade'
-import Paper from '@mui/material/Paper'
-import ClickAwayListener from '@mui/material/ClickAwayListener'
-import MenuList from '@mui/material/MenuList'
-import MenuItem from '@mui/material/MenuItem'
+import { IconButton, Menu, MenuItem, Tooltip } from '@mui/material'
 
-// Type Imports
 import type { Mode } from '@core/types'
-
-// Hook Imports
 import { useSettings } from '@core/hooks/useSettings'
 
-const ModeDropdown = () => {
-  // States
-  const [open, setOpen] = useState(false)
-  const [tooltipOpen, setTooltipOpen] = useState(false)
+const modes = {
+  light: ['สว่าง', 'ri-sun-line'],
+  dark: ['มืด', 'ri-moon-clear-line'],
+  system: ['ตามการตั้งค่าอุปกรณ์', 'ri-computer-line']
+} satisfies Record<Mode, [string, string]>
 
-  // Refs
-  const anchorRef = useRef<HTMLButtonElement>(null)
-
-  // Hooks
+export default function ModeDropdown() {
   const { settings, updateSettings } = useSettings()
-
-  const handleClose = () => {
-    setOpen(false)
-    setTooltipOpen(false)
-  }
-
-  const handleToggle = () => {
-    setOpen(prevOpen => !prevOpen)
-  }
-
-  const handleModeSwitch = (mode: Mode) => {
-    handleClose()
-
-    if (settings.mode !== mode) {
-      updateSettings({ mode: mode })
-    }
-  }
-
-  const getModeIcon = () => {
-    if (settings.mode === 'system') {
-      return 'ri-computer-line'
-    } else if (settings.mode === 'dark') {
-      return 'ri-moon-clear-line'
-    } else {
-      return 'ri-sun-line'
-    }
-  }
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null)
+  const menuId = useId()
+  const current = settings.mode ?? 'system'
 
   return (
     <>
-      <Tooltip
-        title={settings.mode + ' Mode'}
-        onOpen={() => setTooltipOpen(true)}
-        onClose={() => setTooltipOpen(false)}
-        open={open ? false : tooltipOpen ? true : false}
-        PopperProps={{ className: 'capitalize' }}
-      >
-        <IconButton ref={anchorRef} onClick={handleToggle} className='!text-textPrimary'>
-          <i className={getModeIcon()} />
+      <Tooltip title='โหมดการแสดงผล'>
+        <IconButton
+          aria-label={'โหมดการแสดงผล ' + modes[current][0]}
+          aria-haspopup='menu'
+          aria-expanded={!!anchor}
+          aria-controls={anchor ? menuId : undefined}
+          onClick={e => setAnchor(e.currentTarget)}
+        >
+          <i aria-hidden='true' className={modes[current][1]} />
         </IconButton>
       </Tooltip>
-      <Popper
-        open={open}
-        transition
-        disablePortal
-        placement='bottom-start'
-        anchorEl={anchorRef.current}
-        className='min-is-[160px] !mbs-4 z-[1]'
+      <Menu
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={() => setAnchor(null)}
+        slotProps={{ list: { id: menuId, 'aria-label': 'โหมดการแสดงผล' } }}
       >
-        {({ TransitionProps, placement }) => (
-          <Fade
-            {...TransitionProps}
-            style={{ transformOrigin: placement === 'bottom-start' ? 'left top' : 'right top' }}
+        {(Object.keys(modes) as Mode[]).map(mode => (
+          <MenuItem
+            key={mode}
+            className='gap-3'
+            role='menuitemradio'
+            aria-checked={current === mode}
+            selected={current === mode}
+            onClick={() => {
+              updateSettings({ mode })
+              setAnchor(null)
+            }}
           >
-            <Paper className={settings.skin === 'bordered' ? 'border shadow-none' : 'shadow-lg'}>
-              <ClickAwayListener onClickAway={handleClose}>
-                <MenuList onKeyDown={handleClose}>
-                  <MenuItem
-                    className='gap-3'
-                    onClick={() => handleModeSwitch('light')}
-                    selected={settings.mode === 'light'}
-                  >
-                    <i className='ri-sun-line' />
-                    Light
-                  </MenuItem>
-                  <MenuItem
-                    className='gap-3'
-                    onClick={() => handleModeSwitch('dark')}
-                    selected={settings.mode === 'dark'}
-                  >
-                    <i className='ri-moon-clear-line' />
-                    Dark
-                  </MenuItem>
-                  <MenuItem
-                    className='gap-3'
-                    onClick={() => handleModeSwitch('system')}
-                    selected={settings.mode === 'system'}
-                  >
-                    <i className='ri-computer-line' />
-                    System
-                  </MenuItem>
-                </MenuList>
-              </ClickAwayListener>
-            </Paper>
-          </Fade>
-        )}
-      </Popper>
+            <i aria-hidden='true' className={modes[mode][1]} />
+            {modes[mode][0]}
+          </MenuItem>
+        ))}
+      </Menu>
     </>
   )
 }
-
-export default ModeDropdown

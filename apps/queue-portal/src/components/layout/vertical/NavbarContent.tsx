@@ -13,13 +13,12 @@ export default function NavbarContent() {
   const router = useRouter()
   const workspace = pathname.startsWith('/admin') ? 'staff' : 'personal'
 
-  
-return (
+  return (
     <div className='topline'>
       <div>
         <NavToggle />
-        <i className='ri-government-line' />
-        <span>
+        <i aria-hidden='true' className='ri-government-line' />
+        <span className='office-name'>
           กองแผนงาน <span className='university'>มหาวิทยาลัยมหาสารคาม</span>
         </span>
       </div>
@@ -37,7 +36,7 @@ return (
             <MenuItem value='staff'>พื้นที่เจ้าหน้าที่</MenuItem>
           </Select>
         )}
-        <Button href='/profile' color='inherit'>
+        <Button className='profile-link' href='/profile' color='inherit' aria-label={'ข้อมูลส่วนตัวของ ' + p.name}>
           <i className='ri-account-circle-line' />
           <span className='user-name'>{p.name}</span>
         </Button>

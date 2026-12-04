@@ -63,7 +63,8 @@ export default async function Listing({ view, area, params: q }: { view: View; a
     carry: [{ id: 'yes', name: 'เฉพาะงานข้ามปี' }]
   })
   const keys = admin ? Object.keys(fields) : personalFields
-  const primary = admin ? keys.slice(0, 9) : keys
+  const primary = ['q', 'status', 'service']
+  const advanced = keys.filter(k => !primary.includes(k))
 
   const query = new URLSearchParams(
     Object.entries(q).filter(
@@ -75,13 +76,14 @@ export default async function Listing({ view, area, params: q }: { view: View; a
 
   const sort = view === 'personal' && q.sort === 'priority' ? undefined : q.sort
 
+  const defaultSort = area === 'queue' ? 'queue' : 'newest'
+  const advancedActive = advanced.some(k => q[k]) || (!!sort && sort !== defaultSort) || (!!q.size && q.size !== '10')
   const active = keys.filter(k => q[k])
 
   const filter = (k: string) => {
     const [label, , type] = fields[k]
 
-    
-return type === 'choice' ? (
+    return type === 'choice' ? (
       <Select key={k} name={k} value={q[k]} label={label} options={values[k] ?? []} />
     ) : (
       <TextField
@@ -112,27 +114,31 @@ return type === 'choice' ? (
       <Panel title='ค้นหาและกรองคำร้อง'>
         <form method='get' action={path} className='flow'>
           <div className='filter-grid'>{primary.map(filter)}</div>
-          {admin && (
-            <Accordion defaultExpanded={keys.slice(9).some(k => q[k])}>
-              <AccordionSummary expandIcon={<i className='ri-arrow-down-s-line' />}>ตัวกรองขั้นสูง</AccordionSummary>
-              <AccordionDetails className='filter-grid'>{keys.slice(9).map(filter)}</AccordionDetails>
-            </Accordion>
-          )}
-          <div className='filter-grid'>
-            <Select
-              name='sort'
-              label='เรียงตาม'
-              value={sort ?? (area === 'queue' ? 'queue' : 'newest')}
-              options={options(admin ? sortNames : personalSortNames)}
-              empty='ค่าเริ่มต้น'
-            />
-            <Select
-              name='size'
-              label='จำนวนแถวต่อหน้า'
-              value={String(list.size)}
-              options={[10, 25, 50, 100].map(n => ({ id: String(n), name: String(n) }))}
-            />
-          </div>
+          <Accordion defaultExpanded={advancedActive} disableGutters>
+            <AccordionSummary
+              id='advanced-heading'
+              aria-controls='advanced-fields'
+              expandIcon={<i aria-hidden='true' className='ri-arrow-down-s-line' />}
+            >
+              ตัวกรองเพิ่มเติมและการเรียงลำดับ
+            </AccordionSummary>
+            <AccordionDetails className='filter-grid'>
+              {advanced.map(filter)}
+              <Select
+                name='sort'
+                label='เรียงตาม'
+                value={sort ?? defaultSort}
+                options={options(admin ? sortNames : personalSortNames)}
+                empty='ค่าเริ่มต้น'
+              />
+              <Select
+                name='size'
+                label='จำนวนแถวต่อหน้า'
+                value={String(list.size)}
+                options={[10, 25, 50, 100].map(n => ({ id: String(n), name: String(n) }))}
+              />
+            </AccordionDetails>
+          </Accordion>
           <div className='actions'>
             <Button type='submit' variant='contained' startIcon={<i className='ri-search-line' />}>
               ค้นหา

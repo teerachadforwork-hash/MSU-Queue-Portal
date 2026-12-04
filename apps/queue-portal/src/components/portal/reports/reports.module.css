@@ -6,7 +6,7 @@
 .report :global(.eyebrow) {
   color: var(--mui-palette-text-primary);
 }
-:global(.report-chart) {
+.chart {
   min-width: 0;
   height: 100%;
   padding: clamp(16px, 2vw, 26px);
@@ -16,16 +16,16 @@
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
-:global(.report-chart > *) {
+.chart > * {
   min-width: 0;
 }
-:global(.report-chart .apexcharts-canvas) {
+.chart :global(.apexcharts-canvas) {
   margin-inline: auto;
 }
-:global(.report-chart .apexcharts-svg) {
+.chart :global(.apexcharts-svg) {
   overflow: visible;
 }
-:global(.report-legend) {
+.chart :global(.report-legend) {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -34,41 +34,41 @@
   color: var(--mui-palette-text-primary);
   font-size: 0.88rem;
 }
-:global(.report-legend i) {
+.chart :global(.report-legend i) {
   display: inline-block;
   inline-size: 9px;
   block-size: 9px;
   border-radius: 50%;
   margin-inline-end: 8px;
 }
-:global(.report-legend strong) {
+.chart :global(.report-legend strong) {
   white-space: nowrap;
 }
-:global(.report-values) {
+.chart :global(.report-values) {
   color: var(--mui-palette-text-secondary);
   font-size: 0.85rem;
 }
-:global(.report-values summary) {
+.chart :global(.report-values summary) {
   width: fit-content;
 }
-:global(.report-values table) {
+.chart :global(.report-values table) {
   border-collapse: collapse;
   width: 100%;
 }
-:global(.report-values th),
-:global(.report-values td) {
+.chart :global(.report-values th),
+.chart :global(.report-values td) {
   padding: 8px;
   border-bottom: 1px solid var(--mui-palette-divider);
   text-align: start;
 }
-:global(.report-values a),
+.chart :global(.report-values a),
 .report :global(.report-detail) {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .report :global(.table-scroll th),
-:global(.report-values .table-scroll th) {
+.chart :global(.report-values .table-scroll th) {
   background: var(--mui-palette-background-default);
   color: var(--mui-palette-text-primary);
 }
@@ -83,18 +83,18 @@
   margin-top: 5px;
   font: inherit;
 }
-:global(.report-chart .apexcharts-menu) {
+.chart :global(.apexcharts-menu) {
   background: var(--mui-palette-background-paper);
   color: var(--mui-palette-text-primary);
   min-width: 135px;
 }
-:global(.report-chart .apexcharts-tooltip) {
+.chart :global(.apexcharts-tooltip) {
   font: inherit;
   white-space: normal;
   border-color: var(--mui-palette-divider);
   box-shadow: 0 4px 18px rgb(0 0 0 / 14%);
 }
-:global(.report-chart .apexcharts-tooltip-title) {
+.chart :global(.apexcharts-tooltip-title) {
   border-color: var(--mui-palette-divider);
   background: var(--mui-palette-action-hover);
   font-weight: 700;
@@ -106,7 +106,7 @@
   .report :global(.filter-grid) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  :global(.report-legend) {
+  .chart :global(.report-legend) {
     flex-wrap: wrap;
   }
 }

@@ -1,5 +1,4 @@
 // MUI Imports
-import { lighten } from '@mui/material/styles'
 import type { Theme } from '@mui/material/styles'
 
 // Type Imports
@@ -47,16 +46,7 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
             }
           : {
               color: 'var(--mui-palette-primary-contrastText)',
-              background:
-                theme.direction === 'ltr'
-                  ? `linear-gradient(270deg, var(--mui-palette-primary-main), ${lighten(
-                      theme.palette.primary.main,
-                      0.5
-                    )} 100%)`
-                  : `linear-gradient(270deg, ${lighten(
-                      theme.palette.primary.main,
-                      0.5
-                    )}, var(--mui-palette-primary-main) 100%)`,
+              background: 'linear-gradient(90deg, var(--mui-palette-primary-dark), var(--mui-palette-primary-main))',
               [`& .${menuClasses.icon}`]: {
                 color: 'inherit'
               }
@@ -65,13 +55,13 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
     }),
     button: ({ level, active }) => ({
       paddingBlock: theme.spacing(2),
+      transition: `padding-inline-start ${transitionDuration}ms ease-in-out, padding-inline-end ${transitionDuration}ms ease-in-out, background-color 160ms ease, color 160ms ease`,
       ...(!(isCollapsed && !isHovered) && {
         '&:has(.MuiChip-root)': {
           paddingBlock: theme.spacing(1.75)
         }
       }),
       ...((!isPopoutWhenCollapsed || popoutExpanded || (popoutCollapsed && level === 0)) && {
-        transition: `padding-inline-start ${transitionDuration}ms ease-in-out`,
         paddingInlineStart: theme.spacing(collapsedNotHovered ? ((collapsedWidth as number) - 25) / 8 : 5.5),
         paddingInlineEnd: theme.spacing(collapsedNotHovered ? ((collapsedWidth as number) - 25) / 8 - 1.25 : 3.5),
         borderStartEndRadius: 50,
@@ -79,7 +69,11 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
       }),
       ...(!active && {
         '&:hover, &:focus-visible': {
-          backgroundColor: 'var(--mui-palette-action-hover)'
+          backgroundColor: 'var(--mui-palette-action-hover)',
+          color: 'var(--mui-palette-text-primary)',
+          [`& .${menuClasses.icon}`]: {
+            color: 'var(--mui-palette-primary-main)'
+          }
         },
         '&[aria-expanded="true"]': {
           backgroundColor: 'var(--mui-palette-action-selected)'
@@ -87,7 +81,7 @@ const menuItemStyles = (verticalNavOptions: VerticalNavState, theme: Theme): Men
       })
     }),
     icon: ({ level }) => ({
-      transition: `margin-inline-end ${transitionDuration}ms ease-in-out`,
+      transition: `margin-inline-end ${transitionDuration}ms ease-in-out, color 160ms ease`,
       color: 'var(--mui-palette-text-secondary)',
       ...(level === 0 && {
         fontSize: '1.375rem'
