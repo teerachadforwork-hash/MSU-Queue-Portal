@@ -9,7 +9,7 @@ export type Search = Record<string, string | string[] | undefined>
 export function cleanSearch(raw: Search): Params {
   return Object.fromEntries(
     Object.entries(raw).filter(
-      (p): p is [string, string] => typeof p[1] === 'string' && p[1].length > 0 && p[1].length <= 240
+      (p): p is [string, string] => p[0] !== 'facultyGroup' && typeof p[1] === 'string' && p[1].length > 0 && p[1].length <= 240
     )
   )
 }
@@ -43,7 +43,6 @@ export const fields: Record<string, [string, string, 'text' | 'number' | 'date' 
   end: ['ส่งถึง', 'entered_day <=', 'date'],
   completeStart: ['เสร็จตั้งแต่', 'finished_day >=', 'date'],
   completeEnd: ['เสร็จถึง', 'finished_day <=', 'date'],
-  facultyGroup: ['กลุ่มคณะ', 'faculty_group', 'choice'],
   department: ['หน่วยงาน', 'department', 'choice'],
   serviceGroup: ['กลุ่มระบบ', 'group_id', 'choice'],
   staff: ['เจ้าหน้าที่', 'staff_id', 'choice'],
@@ -202,7 +201,8 @@ export async function events(id: string, view: View) {
   )
 }
 
-export const masters = (db: DB = pool()) => rows<Entry>('SELECT * FROM master ORDER BY kind,id', [], db)
+export const masters = (db: DB = pool()) =>
+  rows<Entry>("SELECT kind,id,name,active FROM master WHERE kind <> 'facultyGroup' ORDER BY kind,id", [], db)
 
 export async function policy(db: DB = pool()) {
   return (await rows<Policy>('SELECT * FROM portal_policy', [], db))[0]
@@ -258,8 +258,7 @@ export async function facets(p: Person, view: View) {
     faculty: 'faculty',
     department: 'department',
     staff: 'staff_id',
-    serviceGroup: 'group_id',
-    facultyGroup: 'faculty_group'
+    serviceGroup: 'group_id'
   }
 
   const labels: Record<string, string> = {

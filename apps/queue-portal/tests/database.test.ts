@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { pool, rows } from '../src/server/db'
-import { criteria, one, ticketList } from '../src/server/query'
+import { cleanSearch, criteria, masters, one, ticketList } from '../src/server/query'
 import { submit, updateTicket } from '../src/server/workflow'
 import { manage } from '../src/server/management'
 import { fiscalPeriod } from '../src/domain/model'
@@ -40,6 +40,18 @@ return f
       admin = person('TEST-A01'),
       manager = person('TEST-M01')
 
+    const faculty = { id: 'QA-F', kind: 'faculty', name: 'คณะทดสอบ', active: 'on' }
+
+    await manage(db, manager, 'units', form({ op: 'masterCreate', ...faculty }))
+    await assert.rejects(manage(db, manager, 'units', form({ op: 'masterCreate', ...faculty })), /รหัสนี้มีอยู่แล้ว/)
+    await manage(db, manager, 'units', form({ op: 'master', ...faculty, name: 'คณะทดสอบใหม่' }))
+    await assert.rejects(manage(db, manager, 'units', form({ op: 'master', ...faculty, kind: 'facultyGroup' })))
+    const entries = await masters(db)
+
+    assert.ok(entries.some(entry => entry.id === faculty.id && entry.name === 'คณะทดสอบใหม่'))
+    assert.ok(!entries.some(entry => entry.kind === 'facultyGroup'))
+    assert.deepEqual(cleanSearch({ facultyGroup: 'G3', faculty: u.faculty }), { faculty: u.faculty })
+    assert.deepEqual(criteria(manager, 'admin', 'reports', { facultyGroup: 'G3' }), criteria(manager, 'admin', 'reports', {}))
     assert.deepEqual(
       criteria(u, 'personal', 'requests', { priority: 'HIGH', sort: 'priority' }),
       criteria(u, 'personal', 'requests', {})
@@ -64,6 +76,9 @@ return f
 
     const first = await submit(db, u, f)
 
+    assert.deepEqual((await db.query('SELECT faculty, faculty_group FROM request WHERE id=$1', [first])).rows, [
+      { faculty: u.faculty, faculty_group: '' }
+    ])
     assert.equal(await submit(db, u, f), first)
     f.set('subject', 'ระบบล่ม')
     f.set('key', randomUUID())

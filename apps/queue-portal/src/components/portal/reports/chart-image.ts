@@ -17,7 +17,7 @@ export async function saveChartImage(plot: SVGSVGElement, format: ImageFormat, t
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   if (!context) throw new Error('ไม่สามารถสร้างภาพกราฟได้')
-  const doc = svgElement('svg',{width,role:'img','aria-label':title,'font-family':'Tahoma, sans-serif'})
+  const doc = svgElement('svg',{width,role:'img','aria-label':title,'font-family':'Mornamchi, Tahoma, sans-serif'})
   const back = svgElement('rect',{width:'100%',height:'100%',fill:background})
   doc.append(back)
   let y = padding

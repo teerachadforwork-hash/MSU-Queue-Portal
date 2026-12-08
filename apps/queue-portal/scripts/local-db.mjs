@@ -32,10 +32,10 @@ if (!existsSync(envFile)) {
   writeFileSync(
     envFile,
     '# MSU isolated development database\nDATABASE_URL=postgresql://portal_dev:' +
-      secret +
-      '@127.0.0.1:' +
-      port +
-      '/postgres\nAUTH_PROVIDER=mock\n',
+    secret +
+    '@127.0.0.1:' +
+    port +
+    '/postgres\nAUTH_PROVIDER=mock\n',
     { flag: 'wx', mode: 0o600 }
   )
 }

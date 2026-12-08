@@ -8,14 +8,13 @@ import { field, numberField, required, recordQueue } from './workflow'
 export const masterAreas: Record<string, string[]> = {
   services: ['serviceGroup'],
   categories: ['category'],
-  units: ['faculty', 'facultyGroup', 'department'],
+  units: ['faculty', 'department'],
   fiscal: ['fiscal'],
   settings: ['holiday', 'returnReason', 'status', 'serviceGroup']
 }
 export const masterLabels: Record<string, string> = {
   category: 'ประเภทคำร้อง',
   faculty: 'คณะ / วิทยาลัย',
-  facultyGroup: 'กลุ่มคณะ',
   department: 'หน่วยงาน',
   fiscal: 'ปีงบประมาณ',
   holiday: 'วันหยุด',
@@ -260,7 +259,7 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
  ON CONFLICT(id) DO UPDATE SET name=excluded.name,group_id=excluded.group_id,scope=excluded.scope,url=excluded.url,description=excluded.description,active=excluded.active,categories=excluded.categories`,
       [key, required(f, 'name', 160), group, field(f, 'scope'), url, field(f, 'description'), enabled, cats]
     )
-  } else if (op === 'master') {
+  } else if (op === 'master' || op === 'masterCreate') {
     const kind = required(f, 'kind', 30)
 
     check(masterAreas[area]?.includes(kind), 'ไม่มีสิทธิ์จัดการข้อมูลประเภทนี้')
@@ -271,18 +270,14 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
         'ระบุวันที่ ค.ศ. รูปแบบ YYYY-MM-DD'
       )
     if (kind === 'fiscal') check(/^2\d{3}$/.test(key), 'ปีงบประมาณต้องเป็นปี พ.ศ.')
-    const parent = String(f.get('parent') ?? '') || null
 
-    if (kind === 'faculty')
-      check(
-        parent &&
-          (await rows("SELECT id FROM master WHERE kind='facultyGroup' AND id=$1 AND active", [parent], db)).length,
-        'กรุณาระบุกลุ่มคณะ'
-      )
-    await db.query(
-      'INSERT INTO master(kind,id,name,parent,active) VALUES($1,$2,$3,$4,$5) ON CONFLICT(kind,id) DO UPDATE SET name=excluded.name,parent=excluded.parent,active=excluded.active',
-      [kind, key, required(f, 'name', 200), parent, enabled]
+    const conflict = op === 'masterCreate' ? 'DO NOTHING' : 'DO UPDATE SET name=excluded.name,active=excluded.active'
+    const result = await db.query(
+      'INSERT INTO master(kind,id,name,active) VALUES($1,$2,$3,$4) ON CONFLICT(kind,id) ' + conflict,
+      [kind, key, required(f, 'name', 200), enabled]
     )
+
+    check(result.rowCount, 'รหัสนี้มีอยู่แล้ว กรุณาใช้รหัสอื่น หรือเลือกแก้ไขรายการเดิม')
   } else if (op === 'policy' && area === 'settings') {
     const sla = Object.fromEntries(Object.keys(priorities).map(k => [k, numberField(f, k, 1, 2000)]))
 

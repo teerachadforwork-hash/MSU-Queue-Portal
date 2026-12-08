@@ -30,6 +30,7 @@
     "@mui/lab": "7.0.1-beta.19",
     "@mui/material": "7.3.6",
     "@mui/material-nextjs": "7.3.6",
+    "@mui/utils": "7.3.6",
     "apexcharts": "3.49.0",
     "classnames": "2.5.1",
     "exceljs": "4.4.0",

@@ -9,6 +9,7 @@ import { allowed, priorities, statuses, tracking, transitions, thaiDate } from '
 import { rows } from '@/server/db'
 import { Denied, Feedback, Header, Meta, Panel, StatusChip, Submit } from './Common'
 import { PostForm } from './Forms'
+import { PersonalRequestStatus } from './PersonalRequestStatus'
 
 const actionNames: Record<string, string> = {
   create: 'สร้างคำร้อง',
@@ -101,18 +102,22 @@ export default async function Detail({ id, view, params }: { id: string; view: V
     </PostForm>
   )
 
-  
-return (
+  return (
     <div className='flow'>
       <Header title={id} section={admin ? 'งานเจ้าหน้าที่ / รายละเอียดคำร้อง' : 'พื้นที่ส่วนบุคคล / รายละเอียดคำร้อง'}>
-        <Button href={admin ? '/admin/requests' : '/requests'}>กลับรายการ</Button>
+        <Button href={admin ? '/admin/requests' : '/requests'} variant='contained' color='primary'>
+          กลับรายการ
+        </Button>
       </Header>
       <Feedback params={params} />
-      <Panel title={r.subject}>
+      {!admin && <PersonalRequestStatus ticket={r} />}
+      <Panel title={admin ? r.subject : 'รายละเอียดที่แจ้ง'}>
         <div className='flow'>
-          <div>
-            <StatusChip status={r.status} />
-          </div>
+          {admin && (
+            <div>
+              <StatusChip status={r.status} />
+            </div>
+          )}
           <p className='detail-text'>{r.description}</p>
           <Meta
             values={{
@@ -122,15 +127,17 @@ return (
               ปีงบประมาณที่รับ: r.fiscal,
               ไตรมาส: r.quarter,
               ...(admin ? { ความสำคัญ: priorities[r.priority] } : {}),
-              คิวจริง: r.position,
-              เป้าหมายแล้วเสร็จ: thaiDate(r.deadline, true),
-              ปีงบประมาณที่เสร็จ: r.finish_fiscal,
-              อ้างอิงคำร้องเดิม: r.original
+              ...(admin ? { คิวจริง: r.position } : {}),
+              ...(admin || !['ACCEPTED', 'IN_PROGRESS'].includes(r.status)
+                ? { เป้าหมายแล้วเสร็จ: thaiDate(r.deadline, true) }
+                : {}),
+              ...(admin || r.finish_fiscal ? { ปีงบประมาณที่เสร็จ: r.finish_fiscal } : {}),
+              ...(admin || r.original ? { อ้างอิงคำร้องเดิม: r.original } : {})
             }}
           />
-          {r.resolution && <Alert severity='success'>ผลการดำเนินงาน · {r.resolution}</Alert>}
-          {r.reason && <Alert severity='info'>เหตุผล · {r.reason}</Alert>}
-          {r.acknowledged && <p>ยืนยันรับผลแล้วเมื่อ {thaiDate(r.acknowledged, true)}</p>}
+          {admin && r.resolution && <Alert severity='success'>ผลการดำเนินงาน · {r.resolution}</Alert>}
+          {admin && r.reason && <Alert severity='info'>เหตุผล · {r.reason}</Alert>}
+          {admin && r.acknowledged && <p>ยืนยันรับผลแล้วเมื่อ {thaiDate(r.acknowledged, true)}</p>}
           {attachments.length > 0 && (
             <div>
               <strong>ไฟล์แนบ</strong>
@@ -149,22 +156,6 @@ return (
           )}
         </div>
       </Panel>
-      {!admin && (
-        <Panel title='การดำเนินการ'>
-          <div className='actions'>
-            {r.status === 'PENDING' && (
-              <>
-                <Button href={'/requests/new?edit=' + id} variant='outlined'>
-                  แก้ไขคำร้อง
-                </Button>
-                {action('CANCELLED', 'ยกเลิกคำร้อง')}
-              </>
-            )}
-            {r.status === 'COMPLETED' && !r.acknowledged && action('ack', 'ยืนยันว่าได้รับผลแล้ว')}
-            <Button href={'/requests/new?original=' + id}>ส่งคำร้องใหม่อ้างอิงรายการนี้</Button>
-          </div>
-        </Panel>
-      )}
       {admin && (
         <Panel title='ข้อมูลการรับผิดชอบและติดตาม'>
           <Meta
@@ -279,12 +270,7 @@ return (
                 'link',
                 'เชื่อมโยงคำร้อง',
                 false,
-                <TextField
-                  id='detail-related-request'
-                  name='related'
-                  label='หมายเลขคำร้องที่เกี่ยวข้อง'
-                  required
-                />
+                <TextField id='detail-related-request' name='related' label='หมายเลขคำร้องที่เกี่ยวข้อง' required />
               )}
           </div>
         </Panel>

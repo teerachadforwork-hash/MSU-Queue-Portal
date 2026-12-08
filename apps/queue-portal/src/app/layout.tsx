@@ -11,9 +11,6 @@ import type { ChildrenType } from '@core/types'
 import { getSystemMode } from '@core/utils/serverHelpers'
 
 // Style Imports
-import '@fontsource/sarabun/400.css'
-import '@fontsource/sarabun/600.css'
-import '@fontsource/sarabun/700.css'
 import '@/app/globals.css'
 import '@/app/portal.css'
 

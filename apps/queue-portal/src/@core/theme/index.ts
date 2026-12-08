@@ -32,7 +32,7 @@ const theme = (settings: Settings, mode: SystemMode, direction: Theme['direction
       }
     },
     shadows: shadows(mode),
-    typography: typography('Sarabun, Tahoma, sans-serif'),
+    typography: typography('Mornamchi, Tahoma, sans-serif'),
     customShadows: customShadows(mode),
     mainColorChannels: {
       light: '46 38 61',

@@ -28,6 +28,7 @@ import { numberText, reportLink, statusColors } from '@/domain/report'
 import type { Filters } from '@/domain/report'
 import type { Choices } from '@/server/reports'
 import { Select } from '../Forms'
+import ClickableRequestRow from '../ClickableRequestRow'
 import FilterForm from './FilterForm'
 
 const columns = {
@@ -256,11 +257,11 @@ return (
           </TableHead>
           <TableBody>
             {items.map(r => (
-              <TableRow hover key={r.id}>
+              <ClickableRequestRow key={r.id} id={r.id} href={'/admin/requests/' + r.id}>
                 {shown.map(c => (
                   <TableCell key={c}>{cell(r, c)}</TableCell>
                 ))}
-              </TableRow>
+              </ClickableRequestRow>
             ))}
           </TableBody>
         </Table>
@@ -285,6 +286,8 @@ return (
               component={Link}
               prefetch={false}
               href={reportLink(params, { page: String(page + 1) }, tableAnchor)}
+              variant='contained'
+              color='primary'
             >
               ถัดไป
             </Button>

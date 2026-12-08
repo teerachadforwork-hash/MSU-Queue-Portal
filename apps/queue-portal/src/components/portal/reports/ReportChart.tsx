@@ -168,7 +168,7 @@ export default function ReportChart({ spec, filters }: { spec: ChartSpec; filter
     chart: {
       type: type as NonNullable<ApexOptions['chart']>['type'],
       background: 'transparent',
-      fontFamily: 'Sarabun, sans-serif',
+      fontFamily: 'Mornamchi, sans-serif',
       foreColor: dark ? '#d3d7e0' : '#4d5868',
       animations: { enabled: false },
       parentHeightOffset: 0,

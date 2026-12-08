@@ -33,15 +33,26 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
 
   const fy = fiscalPeriod(new Date())
 
+  const attachments =
+    q.edit && r
+      ? await rows<{ name: string }>('SELECT name FROM attachment WHERE request_id=$1 ORDER BY name', [r.id])
+      : []
+
   return (
     <div className='flow'>
       <Header title={q.edit ? 'แก้ไขคำร้อง' : 'ส่งคำร้องใหม่'} section='พื้นที่ส่วนบุคคล' />
       <Feedback params={q} />
       <div className='request-layout'>
-        <Panel title={'รายละเอียดคำร้อง · ปีงบประมาณ ' + (r && q.edit ? r.fiscal : fy.year)}>
-          {r && !q.edit && <p>อ้างอิงคำร้อง {r.id}</p>}
+        <Panel title={'แบบฟอร์มคำร้อง · ปีงบประมาณ ' + (r && q.edit ? r.fiscal : fy.year)}>
+          {r && (
+            <p className='request-reference'>
+              {q.edit ? 'กำลังแก้ไขคำร้อง ' : 'อ้างอิงคำร้องเดิม '}
+              {r.id}
+            </p>
+          )}
           <RequestForm
-            services={services.map(({ id, name, categories }) => ({ id, name, categories }))}
+            services={services.map(({ id, name, scope, categories }) => ({ id, name, scope, categories }))}
+            attachmentNames={attachments.map(a => a.name)}
             categories={entries.filter(x => x.kind === 'category' && x.active).map(({ id, name }) => ({ id, name }))}
             formKey={randomUUID()}
             back={'/requests/new' + (id ? '?' + (q.edit ? 'edit' : 'original') + '=' + id : '')}

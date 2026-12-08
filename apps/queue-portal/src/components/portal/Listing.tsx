@@ -9,14 +9,15 @@ import { priorities, statuses, tracking } from '@/domain/model'
 import { rows } from '@/server/db'
 import { Header, Panel, RequestTable, Denied, options, Feedback } from './Common'
 import { PostForm, Select } from './Forms'
+import { PersonalRequests } from './PersonalRequests'
 import Reports from './reports/Reports'
 
 const titles: Record<string, string> = {
-  requests: 'จัดการคำร้อง',
+  requests: 'คำร้องทั้งหมด',
   queue: 'คิวรอรับเรื่อง',
-  work: 'ติดตามการดำเนินงาน',
+  work: 'ติดตามงานค้าง',
   history: 'ประวัติคำร้อง',
-  returned: 'คำร้องที่แจ้งกลับ',
+  returned: 'คำร้องนอกขอบเขต',
   reports: 'สถิติและรายงาน'
 }
 
@@ -63,7 +64,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
     carry: [{ id: 'yes', name: 'เฉพาะงานข้ามปี' }]
   })
   const keys = admin ? Object.keys(fields) : personalFields
-  const primary = ['q', 'status', 'service']
+  const primary = admin ? ['q', 'status', 'service'] : ['q', 'status']
   const advanced = keys.filter(k => !primary.includes(k))
 
   const query = new URLSearchParams(
@@ -81,13 +82,15 @@ export default async function Listing({ view, area, params: q }: { view: View; a
   const active = keys.filter(k => q[k])
 
   const filter = (k: string) => {
-    const [label, , type] = fields[k]
+    const [fieldLabel, , type] = fields[k]
+    const label = !admin && k === 'q' ? 'ค้นหาด้วยหมายเลขหรือหัวข้อคำร้อง' : fieldLabel
 
     return type === 'choice' ? (
-      <Select key={k} name={k} value={q[k]} label={label} options={values[k] ?? []} />
+      <Select key={k} id={'filter-' + k} name={k} value={q[k]} label={label} options={values[k] ?? []} />
     ) : (
       <TextField
         key={k}
+        id={'filter-' + k}
         label={label}
         size='small'
         name={k}
@@ -99,7 +102,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
   }
 
   return (
-    <div className='flow'>
+    <div className={!admin && area === 'requests' ? 'flow personal-requests-page' : 'flow'}>
       <Header
         title={!admin && area === 'requests' ? 'ติดตามคำร้อง' : titles[area]}
         section={admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}
@@ -125,6 +128,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
             <AccordionDetails className='filter-grid'>
               {advanced.map(filter)}
               <Select
+                id='filter-sort'
                 name='sort'
                 label='เรียงตาม'
                 value={sort ?? defaultSort}
@@ -132,6 +136,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
                 empty='ค่าเริ่มต้น'
               />
               <Select
+                id='filter-size'
                 name='size'
                 label='จำนวนแถวต่อหน้า'
                 value={String(list.size)}
@@ -143,7 +148,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
             <Button type='submit' variant='contained' startIcon={<i className='ri-search-line' />}>
               ค้นหา
             </Button>
-            <Button href={path}>ล้างตัวกรอง</Button>
+            {(admin || active.length > 0 || advancedActive) && <Button href={path}>ล้างตัวกรอง</Button>}
           </div>
         </form>
       </Panel>
@@ -172,7 +177,7 @@ export default async function Listing({ view, area, params: q }: { view: View; a
           </details>
         </Card>
       )}
-      <Panel title={'ผลการค้นหา · ' + list.total + ' คำร้อง'}>
+      <Panel title={(!admin && !active.length ? 'คำร้องของฉัน' : 'ผลการค้นหา') + ' · ' + list.total + ' คำร้อง'}>
         <div className='flow'>
           {admin && (
             <div className='actions'>
@@ -188,18 +193,36 @@ export default async function Listing({ view, area, params: q }: { view: View; a
               ))}
             </div>
           )}
-          <RequestTable items={list.items} view={view} />
-          <div className='caption-row'>
-            <span>
-              หน้า {list.page} จาก {Math.max(1, Math.ceil(list.total / list.size))}
-            </span>
-            <div className='actions'>
-              {list.page > 1 && <Button href={path + '?' + query + '&page=' + (list.page - 1)}>ก่อนหน้า</Button>}
-              {list.page * list.size < list.total && (
-                <Button href={path + '?' + query + '&page=' + (list.page + 1)}>ถัดไป</Button>
+          {admin ? (
+            <RequestTable items={list.items} view={view} />
+          ) : list.items.length ? (
+            <PersonalRequests items={list.items} />
+          ) : (
+            <div className='personal-empty'>
+              <i aria-hidden='true' className={active.length ? 'ri-search-line' : 'ri-inbox-line'} />
+              <strong>{active.length ? 'ไม่พบคำร้องที่ตรงกับเงื่อนไข' : 'คุณยังไม่มีคำร้อง'}</strong>
+              {active.length ? (
+                <Button href={path}>แสดงคำร้องทั้งหมดของฉัน</Button>
+              ) : (
+                <Button href='/requests/new'>ส่งคำร้องแรก</Button>
               )}
             </div>
-          </div>
+          )}
+          {(admin || list.total > list.size) && (
+            <div className='caption-row'>
+              <span>
+                หน้า {list.page} จาก {Math.max(1, Math.ceil(list.total / list.size))}
+              </span>
+              <div className='actions'>
+                {list.page > 1 && <Button href={path + '?' + query + '&page=' + (list.page - 1)}>ก่อนหน้า</Button>}
+                {list.page * list.size < list.total && (
+                  <Button href={path + '?' + query + '&page=' + (list.page + 1)} variant='contained' color='primary'>
+                    ถัดไป
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </Panel>
     </div>

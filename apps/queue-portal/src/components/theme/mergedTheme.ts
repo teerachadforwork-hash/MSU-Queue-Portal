@@ -10,7 +10,7 @@ export default function mergedTheme(settings: Settings, mode: SystemMode, direct
     colorSchemes: {
       light: {
         palette: {
-          background: { default: '#F5F7FB', paper: '#FFFFFF' },
+          background: { default: '#D6DEF1', paper: '#FFFFFF' },
           text: { primary: '#182230', secondary: '#475467', disabled: '#667085' },
           divider: '#D8E0EA',
           success: { main: '#15803D', light: '#22A447', dark: '#166534', contrastText: '#FFFFFF' },
@@ -35,7 +35,7 @@ export default function mergedTheme(settings: Settings, mode: SystemMode, direct
     },
     shape: { borderRadius: 10 },
     typography: {
-      fontFamily: 'Sarabun, Tahoma, sans-serif',
+      fontFamily: 'Mornamchi, Tahoma, sans-serif',
       fontSize: 15,
       h1: { fontWeight: 700, lineHeight: 1.25 },
       h2: { fontWeight: 700, lineHeight: 1.3 },
@@ -52,7 +52,7 @@ export default function mergedTheme(settings: Settings, mode: SystemMode, direct
         styleOverrides: {
           root: {
             backgroundColor: 'var(--mui-palette-background-paper)',
-            boxShadow: '0 2px 10px rgb(16 24 40 / 0.04)',
+            boxShadow: '0 3px 14px rgb(16 24 40 / 0.08)',
             border: '1px solid var(--mui-palette-divider)'
           }
         }
@@ -63,7 +63,12 @@ export default function mergedTheme(settings: Settings, mode: SystemMode, direct
           root: {
             textTransform: 'none',
             fontWeight: 600,
-            transition: 'color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease'
+            transition:
+              'color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease',
+            '&:not(.Mui-disabled):hover': {
+              boxShadow: '0 3px 10px rgb(23 54 93 / 0.16)',
+              transform: 'translateY(-1px)'
+            }
           },
           contained: {
             '&:not(.Mui-disabled):hover': {

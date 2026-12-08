@@ -54,7 +54,6 @@ export interface Entry {
   id: string
   name: string
   kind: string
-  parent: string | null
   active: boolean
 }
 export interface Service {

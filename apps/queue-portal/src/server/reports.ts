@@ -71,10 +71,6 @@ async function reportChoices(person: Person, db: DB) {
     ...dimensionColumns,
     staff: ['staff_id', 'staff'],
     year: ['fiscal::text', 'fiscal::text'],
-    facultyGroup: [
-      'faculty_group',
-      "(SELECT name FROM master WHERE kind='facultyGroup' AND master.id=v.faculty_group)"
-    ],
     serviceGroup: ['group_id', "(SELECT name FROM master WHERE kind='serviceGroup' AND master.id=v.group_id)"]
   }
 
@@ -88,7 +84,7 @@ async function reportChoices(person: Person, db: DB) {
   const [record] = await rows<{ options: Choices }>(
     `WITH visible AS MATERIALIZED (
     SELECT faculty,faculty_name,department,department_name,service_id,service,category_id,category,status,priority,sla,
-    staff_id,staff,fiscal,faculty_group,group_id FROM request_view v WHERE ${scope(person, 'admin')})
+    staff_id,staff,fiscal,group_id FROM request_view v WHERE ${scope(person, 'admin')})
     SELECT json_build_object(${lists.join(',')}) options`,
     [person.id],
     db

@@ -7,12 +7,13 @@ import { rows } from '@/server/db'
 import { allowed, permissions, priorities, thaiDate } from '@/domain/model'
 import type { Activity, Person, Service } from '@/domain/model'
 import { managed } from '@/configs/portalNavigation'
-import { masterAreas, masterLabels } from '@/server/management'
+import { masterAreas } from '@/server/management'
 import { masters, policy } from '@/server/query'
 import type { Params } from '@/server/query'
 import { Denied, Feedback, Header, Panel, options, Submit, Meta } from './Common'
 import { Select, PostForm } from './Forms'
 import { StaffForm } from './StaffForm'
+import MasterData from './MasterData'
 
 function Checks({
   name,
@@ -40,12 +41,14 @@ function Toggle({ name, label, on }: { name: string; label: string; on: boolean 
 }
 
 function Input({
+  id,
   name,
   label,
   value = '',
   required = false,
   type = 'text'
 }: {
+  id?: string
   name: string
   label: string
   value?: string | number
@@ -54,6 +57,7 @@ function Input({
 }) {
   return (
     <TextField
+      id={id}
       size='small'
       name={name}
       label={label}
@@ -106,13 +110,36 @@ export default async function Manage({ area, q }: { area: string; q: Params }) {
         )
       : []
 
-  const matches = people.filter(x => !q.q || (x.id + ' ' + x.name).toLowerCase().includes(q.q.toLowerCase()))
-
   const selected = people.find(x => x.id === q.id),
-    service = services.find(x => x.id === q.id)
+    service = !q.kind ? services.find(x => x.id === q.id) : undefined
 
-  const list = master.filter(x => masterAreas[area]?.includes(x.kind)),
-    entry = list.find(x => x.id === q.id && x.kind === q.kind)
+  const roleFilter = area === 'staff' && (q.role === 'ADMIN' || q.role === 'USER') ? q.role : ''
+  const staffEditing = area === 'staff' && (q.new === '1' || !!selected)
+  const searchTerm = q.q?.trim().toLowerCase() ?? ''
+
+  const matches = people.filter(x => {
+    if (roleFilter && x.role !== roleFilter) return false
+    if (!searchTerm) return true
+
+    return (x.id + ' ' + x.name + ' ' + x.email + ' ' + x.department_name + ' ' + x.faculty_name)
+      .toLowerCase()
+      .includes(searchTerm)
+  })
+
+  const adminCount = people.filter(x => x.role === 'ADMIN').length
+  const userCount = people.length - adminCount
+
+  const staffUrl = (extra: Record<string, string> = {}) => {
+    const sp = new URLSearchParams({
+      ...(roleFilter ? { role: roleFilter } : {}),
+      ...(q.q ? { q: q.q } : {}),
+      ...extra
+    })
+
+    const qs = sp.toString()
+
+    return qs ? path + '?' + qs : path
+  }
 
   const assignments =
     area === 'staff' || svcArea
@@ -144,91 +171,168 @@ export default async function Manage({ area, q }: { area: string; q: Params }) {
   
 return (
     <div className='flow'>
-      <Header title={title} section='บริหารจัดการ' />
+      <Header title={title} section='จัดการระบบ' />
       <Feedback params={q} />
-      {staffArea && (
+      {area === 'staff' && q.id && !selected && (
+        <Alert severity='warning'>ไม่พบข้อมูลบุคลากรที่ระบุ ({q.id})</Alert>
+      )}
+      {area === 'staff' && staffEditing && (
+        <Panel title={selected ? 'แก้ไขข้อมูล · ' + selected.name + ' (' + selected.id + ')' : 'เพิ่มเจ้าหน้าที่ / บุคลากรใหม่'}>
+          <div className='caption-row' style={{ marginBottom: 16 }}>
+            <span className='subtle'>
+              {selected
+                ? 'แก้ไขข้อมูลส่วนตัว สถานะบัญชี และภาระงานที่รับผิดชอบ (เลือกได้มากกว่า 1 ระบบ)'
+                : 'กรอกข้อมูลบุคลากร เลือกบทบาท และกำหนดระบบที่รับผิดชอบ (เลือกได้มากกว่า 1 ระบบ)'}
+            </span>
+            <Button variant='outlined' size='small' href={path} startIcon={<i className='ri-arrow-left-line' />}>
+              กลับหน้ารายชื่อ
+            </Button>
+          </div>
+          <StaffForm
+            key={selected?.id ?? 'new'}
+            person={selected}
+            back={selected ? path + '?id=' + encodeURIComponent(selected.id) : path + '?new=1'}
+            listPath={path}
+            faculties={master.filter(m => m.kind === 'faculty' && m.active)}
+            departments={master.filter(m => m.kind === 'department' && m.active)}
+            services={services}
+            initialAssignments={selected ? assignments.filter(a => a.staff === selected.id) : []}
+            canChangeRoleOrActive={!selected || selected.id !== p.id}
+            blockedServices={blockedServices}
+          />
+        </Panel>
+      )}
+      {area === 'staff' && !staffEditing && (
         <>
-          <Panel title={area === 'staff' ? 'รายชื่อเจ้าหน้าที่และบุคลากร' : 'ค้นหาบุคลากร'}>
-            <div className='caption-row'>
-              <form className='actions'>
-                <Input key={q.q ?? ''} name='q' label='รหัสพนักงานหรือชื่อ' value={q.q} />
+          <Panel title='รายชื่อเจ้าหน้าที่และบุคลากร'>
+            <div className='flow'>
+              <div className='caption-row'>
+                <nav className='actions' aria-label='กรองตามบทบาท'>
+                  {[
+                    ['', 'ทั้งหมด (' + people.length + ')'],
+                    ['ADMIN', 'เจ้าหน้าที่กองแผนงาน (' + adminCount + ')'],
+                    ['USER', 'บุคลากรทั่วไป (' + userCount + ')']
+                  ].map(([val, label]) => (
+                    <Button
+                      key={val || 'ALL'}
+                      size='small'
+                      variant={roleFilter === val ? 'contained' : 'outlined'}
+                      href={
+                        val || q.q
+                          ? path + '?' + new URLSearchParams({ ...(val ? { role: val } : {}), ...(q.q ? { q: q.q } : {}) })
+                          : path
+                      }
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </nav>
+                <Button variant='contained' href={path + '?new=1'} startIcon={<i className='ri-user-add-line' />}>
+                  เพิ่มเจ้าหน้าที่
+                </Button>
+              </div>
+              <form method='get' action={path} className='actions'>
+                {roleFilter && <input type='hidden' name='role' value={roleFilter} />}
+                <Input id='staff-search-q' key={q.q ?? ''} name='q' label='ค้นหารหัสพนักงาน ชื่อ หรืออีเมล' value={q.q} />
                 <Button type='submit' variant='outlined' startIcon={<i className='ri-search-line' />}>
                   ค้นหา
                 </Button>
-                {q.q && <Button href={path}>ล้าง</Button>}
+                {(q.q || roleFilter) && <Button href={path}>ล้างตัวกรอง</Button>}
               </form>
-              {area === 'staff' && (
-                <Button variant='contained' href={path + '#staff-form'} startIcon={<i className='ri-user-add-line' />}>
-                  เพิ่มเจ้าหน้าที่
-                </Button>
-              )}
-            </div>
-            <div className='table-scroll'>
-              <table className='manage-table'>
-                <thead>
-                  <tr>
-                    <th>บุคลากร</th>
-                    <th>บทบาท</th>
-                    {area === 'staff' && <th>ภาระงานที่รับผิดชอบ</th>}
-                    <th>งานคงค้าง</th>
-                    <th>การใช้งาน</th>
-                    {area === 'staff' && <th>จัดการ</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {matches.map(x => {
-                    const personJobs = area === 'staff' ? assignments.filter(a => a.staff === x.id) : []
+              <div className='table-scroll'>
+                <table className='manage-table'>
+                  <thead>
+                    <tr>
+                      <th>บุคลากร</th>
+                      <th>บทบาท</th>
+                      <th>ภาระงานที่รับผิดชอบ</th>
+                      <th>งานคงค้าง</th>
+                      <th>สถานะบัญชี</th>
+                      <th>จัดการ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matches.map(x => {
+                      const personJobs = assignments.filter(a => a.staff === x.id)
+                      const primaryCount = personJobs.filter(a => a.primary_staff).length
+                      const backupCount = personJobs.length - primaryCount
 
-                    return (
-                      <tr key={x.id}>
-                        <td>
-                          <a className='text-link' href={path + '?id=' + encodeURIComponent(x.id) + (area === 'staff' ? '#staff-form' : '')}>
-                            {x.name} · {x.id}
-                          </a>
-                          {area === 'staff' && <div className='subtle'>{x.department_name}</div>}
-                        </td>
-                        <td>{x.role === 'ADMIN' ? 'เจ้าหน้าที่กองแผนงาน' : 'บุคลากร'}</td>
-                        {area === 'staff' && (
+                      return (
+                        <tr key={x.id}>
                           <td>
-                            {personJobs.length ? (
-                              <div className='tag-row'>
-                                {personJobs.slice(0, 3).map(a => {
-                                  const svcName = services.find(s => s.id === a.service)?.name ?? a.service
+                            <a className='text-link' href={staffUrl({ id: x.id })}>
+                              {x.name} · {x.id}
+                            </a>
+                            <div className='subtle'>
+                              {x.department_name} · {x.faculty_name}
+                            </div>
+                          </td>
+                          <td>
+                            <Chip
+                              size='small'
+                              variant='outlined'
+                              color={x.role === 'ADMIN' ? 'primary' : 'default'}
+                              label={x.role === 'ADMIN' ? 'เจ้าหน้าที่กองแผนงาน' : 'บุคลากรทั่วไป'}
+                            />
+                          </td>
+                          <td>
+                            {x.role === 'ADMIN' ? (
+                              personJobs.length ? (
+                                <div className='flow' style={{ gap: 6 }}>
+                                  <span className='subtle'>
+                                    รับผิดชอบ {personJobs.length} ระบบ (หลัก {primaryCount} · สำรอง {backupCount})
+                                  </span>
+                                  <div className='tag-row'>
+                                    {personJobs.slice(0, 3).map(a => {
+                                      const svcName = services.find(s => s.id === a.service)?.name ?? a.service
 
-                                  return (
-                                    <Chip
-                                      key={a.service}
-                                      size='small'
-                                      variant='outlined'
-                                      color={a.primary_staff ? 'primary' : 'default'}
-                                      label={svcName + (a.primary_staff ? ' (หลัก)' : ' (สำรอง)')}
-                                    />
-                                  )
-                                })}
-                                {personJobs.length > 3 && (
-                                  <Chip size='small' variant='outlined' label={'+' + (personJobs.length - 3) + ' งาน'} />
-                                )}
-                              </div>
+                                      return (
+                                        <Chip
+                                          key={a.service}
+                                          size='small'
+                                          variant='outlined'
+                                          color={a.primary_staff ? 'primary' : 'default'}
+                                          label={svcName + (a.primary_staff ? ' (หลัก)' : ' (สำรอง)')}
+                                        />
+                                      )
+                                    })}
+                                    {personJobs.length > 3 && (
+                                      <Chip
+                                        size='small'
+                                        variant='outlined'
+                                        label={'+' + (personJobs.length - 3) + ' ระบบ'}
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className='subtle'>ยังไม่ได้มอบหมายระบบ</span>
+                              )
                             ) : (
-                              '—'
+                              <span className='subtle'>— (ไม่ใช่เจ้าหน้าที่)</span>
                             )}
                           </td>
-                        )}
-                        <td>{x.work}</td>
-                        <td>
-                          {x.active
-                            ? x.role === 'ADMIN' && !x.available
-                              ? 'เปิดใช้งาน (งดรับคำร้อง)'
-                              : 'เปิดใช้งาน'
-                            : 'ระงับ'}
-                        </td>
-                        {area === 'staff' && (
+                          <td>{x.role === 'ADMIN' ? x.work + ' งาน' : '—'}</td>
+                          <td>
+                            {!x.active ? (
+                              <Chip size='small' variant='outlined' color='error' label='ระงับการใช้งาน' />
+                            ) : x.role === 'ADMIN' && !x.available ? (
+                              <Chip size='small' variant='outlined' color='warning' label='งดรับคำร้องใหม่' />
+                            ) : (
+                              <Chip
+                                size='small'
+                                variant='outlined'
+                                color='success'
+                                label={x.role === 'ADMIN' ? 'พร้อมรับคำร้อง' : 'ใช้งานปกติ'}
+                              />
+                            )}
+                          </td>
                           <td>
                             <div className='table-actions'>
                               <Button
                                 size='small'
                                 variant='outlined'
-                                href={path + '?id=' + encodeURIComponent(x.id) + '#staff-form'}
+                                href={path + '?id=' + encodeURIComponent(x.id)}
                                 startIcon={<i className='ri-edit-line' />}
                               >
                                 แก้ไข
@@ -253,45 +357,87 @@ return (
                               </PostForm>
                             </div>
                           </td>
-                        )}
-                      </tr>
-                    )
-                  })}
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {!matches.length && <Alert severity='info'>ไม่พบข้อมูลบุคลากรที่ตรงกับเงื่อนไข</Alert>}
+              </div>
+              <p className='subtle'>
+                หมายเหตุ: บัญชีที่มีประวัติคำร้องในระบบแล้วไม่สามารถลบออกได้ หากต้องการยุติการใช้งานให้กด &quot;แก้ไข&quot;
+                แล้วปิด &quot;เปิดใช้งานบัญชี&quot;
+              </p>
+            </div>
+          </Panel>
+          <Panel title='ประวัติการเปลี่ยนแปลงภาระงานล่าสุด'>
+            <details>
+              <summary>ดูประวัติการมอบหมาย ({history.length} รายการล่าสุด)</summary>
+              <div className='scroll-list'>
+                {history.length ? (
+                  history.map(e => (
+                    <p key={e.seq}>
+                      {thaiDate(e.at, true)} · {e.actor} · {e.detail}
+                    </p>
+                  ))
+                ) : (
+                  <p className='subtle'>ยังไม่มีประวัติ</p>
+                )}
+              </div>
+            </details>
+          </Panel>
+        </>
+      )}
+      {area === 'permissions' && (
+        <>
+          <Panel title='ค้นหาบุคลากร'>
+            <form className='actions'>
+              <Input id='perm-search-q' key={q.q ?? ''} name='q' label='รหัสพนักงานหรือชื่อ' value={q.q} />
+              <Button type='submit' variant='outlined' startIcon={<i className='ri-search-line' />}>
+                ค้นหา
+              </Button>
+              {q.q && <Button href={path}>ล้าง</Button>}
+            </form>
+            <div className='table-scroll'>
+              <table className='manage-table'>
+                <thead>
+                  <tr>
+                    <th>บุคลากร</th>
+                    <th>บทบาท</th>
+                    <th>งานคงค้าง</th>
+                    <th>การใช้งาน</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {matches.map(x => (
+                    <tr key={x.id}>
+                      <td>
+                        <a className='text-link' href={path + '?id=' + encodeURIComponent(x.id)}>
+                          {x.name} · {x.id}
+                        </a>
+                      </td>
+                      <td>{x.role === 'ADMIN' ? 'เจ้าหน้าที่กองแผนงาน' : 'บุคลากรทั่วไป'}</td>
+                      <td>{x.work}</td>
+                      <td>{x.active ? 'เปิดใช้งาน' : 'ระงับ'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
               {!matches.length && <Alert severity='info'>ไม่พบรหัสพนักงาน</Alert>}
             </div>
           </Panel>
-          {area === 'staff' ? (
-            <div id='staff-form'>
-              <Panel title={selected ? 'แก้ไขข้อมูล · ' + selected.name : 'เพิ่มเจ้าหน้าที่ / บุคลากรใหม่'}>
-                <StaffForm
-                  key={selected?.id ?? 'new'}
-                  person={selected}
-                  back={selected ? path + '?id=' + encodeURIComponent(selected.id) : path}
-                  faculties={master.filter(m => m.kind === 'faculty' && m.active)}
-                  departments={master.filter(m => m.kind === 'department' && m.active)}
-                  services={services}
-                  initialAssignments={selected ? assignments.filter(a => a.staff === selected.id) : []}
-                  canChangeRoleOrActive={!selected || selected.id !== p.id}
-                  blockedServices={blockedServices}
+          {selected && (
+            <Panel title={selected.name}>
+              {form(
+                'person',
+                selected.id,
+                <Checks
+                  name='permissions'
+                  values={options(permissions).filter(x => p.permissions.includes(x.id as keyof typeof permissions))}
+                  selected={selected.permissions}
                 />
-              </Panel>
-            </div>
-          ) : (
-            selected && (
-              <Panel title={selected.name}>
-                {form(
-                  'person',
-                  selected.id,
-                  <Checks
-                    name='permissions'
-                    values={options(permissions).filter(x => p.permissions.includes(x.id as keyof typeof permissions))}
-                    selected={selected.permissions}
-                  />
-                )}
-              </Panel>
-            )
+              )}
+            </Panel>
           )}
         </>
       )}
@@ -353,7 +499,7 @@ return (
           </Panel>
         </>
       )}
-      {(area === 'staff' || svcArea) && (
+      {svcArea && (
         <Panel title='การมอบหมายระบบ'>
           <div className='flow'>
             <div className='scroll-list'>
@@ -394,72 +540,7 @@ return (
           </div>
         </Panel>
       )}
-      {masterAreas[area] && (
-        <>
-          <Panel title='ข้อมูลที่กำหนดไว้'>
-            <div className='scroll-list'>
-              <table className='manage-table'>
-                <thead>
-                  <tr>
-                    <th>ประเภท</th>
-                    <th>รหัส</th>
-                    <th>รายการ</th>
-                    <th>สถานะ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map(x => (
-                    <tr key={x.kind + x.id}>
-                      <td>{masterLabels[x.kind]}</td>
-                      <td>{x.id}</td>
-                      <td>
-                        <a className='text-link' href={path + '?kind=' + x.kind + '&id=' + x.id}>
-                          {x.name}
-                        </a>
-                      </td>
-                      <td>{x.active ? 'ใช้งาน' : 'ระงับ'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Button href={path}>เพิ่มรายการ</Button>
-          </Panel>
-          <Panel title={entry ? 'แก้ไข ' + entry.name : 'เพิ่มข้อมูลพื้นฐาน'}>
-            {form(
-              'master',
-              entry?.id ?? '',
-              <>
-                <div className='form-grid'>
-                  {entry ? (
-                    <input type='hidden' name='kind' value={entry.kind} />
-                  ) : (
-                    <Select
-                      name='kind'
-                      label='ประเภทข้อมูล'
-                      options={masterAreas[area].map(id => ({ id, name: masterLabels[id] }))}
-                      required
-                    />
-                  )}
-                  {!entry && <Input name='id' label='รหัส (วันหยุดใช้ YYYY-MM-DD)' required />}
-                  <Input name='name' label='ชื่อ / คำอธิบาย' value={entry?.name} required />
-                  {area === 'units' && (
-                    <Select
-                      name='parent'
-                      label='กลุ่มของคณะ'
-                      options={master.filter(x => x.kind === 'facultyGroup' && x.active)}
-                      value={entry?.parent ?? ''}
-                      empty='เลือกกลุ่มเมื่อจัดการคณะ'
-                    />
-                  )}
-                </div>
-                <Toggle name='active' label='เปิดใช้งาน' on={entry?.active ?? true} />
-              </>,
-              entry?.kind ?? ''
-            )}
-          </Panel>
-        </>
-      )}
+      {masterAreas[area] && <MasterData area={area} entries={master} query={q} />}
       {area === 'settings' && (
         <>
           <Panel title='เวลาทำการ กฎคิว และนโยบายไฟล์'>
@@ -547,7 +628,7 @@ return (
           </Panel>
         </>
       )}
-      {(area === 'audit' || area === 'staff' || svcArea) && (
+      {(area === 'audit' || svcArea) && (
         <Panel title={area === 'audit' ? 'ประวัติการใช้งาน' : 'ประวัติการมอบหมาย'}>
           {area === 'audit' && (
             <form className='actions'>
@@ -583,7 +664,11 @@ return (
                 <Button href={path + '?action=' + (q.action ?? '') + '&page=' + (Number(q.page) - 1)}>ก่อนหน้า</Button>
               )}
               {history.length === 100 && (
-                <Button href={path + '?action=' + (q.action ?? '') + '&page=' + ((Number(q.page) || 1) + 1)}>
+                <Button
+                  href={path + '?action=' + (q.action ?? '') + '&page=' + ((Number(q.page) || 1) + 1)}
+                  variant='contained'
+                  color='primary'
+                >
                   ถัดไป
                 </Button>
               )}

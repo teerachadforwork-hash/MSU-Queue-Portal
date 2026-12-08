@@ -8,6 +8,7 @@ import { statuses, priorities, thaiDate } from '@/domain/model'
 import { statusColors } from '@/domain/report'
 import type { Status, Ticket, Person } from '@/domain/model'
 import type { Params, View } from '@/server/query'
+import ClickableRequestRow from './ClickableRequestRow'
 
 export const options = (o: Record<string, string>) => Object.entries(o).map(([id, name]) => ({ id, name }))
 
@@ -109,7 +110,7 @@ export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
         </TableHead>
         <TableBody role='rowgroup'>
           {items.map(r => (
-            <TableRow key={r.id} role='row'>
+            <ClickableRequestRow key={r.id} id={r.id} href={(view === 'admin' ? '/admin' : '') + '/requests/' + r.id}>
               <TableCell role='cell' className='request-title'>
                 <Link className='ticket-ref' href={(view === 'admin' ? '/admin' : '') + '/requests/' + r.id}>
                   {r.id}
@@ -146,7 +147,7 @@ export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {
               <TableCell role='cell' className='request-status'>
                 <StatusChip status={r.status} />
               </TableCell>
-            </TableRow>
+            </ClickableRequestRow>
           ))}
         </TableBody>
       </Table>

@@ -14,8 +14,15 @@ export const managed = {
 
 export type NavigationGroup = { name: string; items: string[][] }
 
-const managedIcons: Partial<Record<keyof typeof managed, string>> = {
-  staff: 'team'
+const managedIcons: Record<keyof typeof managed, string> = {
+  staff: 'team',
+  services: 'computer',
+  categories: 'price-tag-3',
+  units: 'building-4',
+  fiscal: 'calendar-2',
+  permissions: 'shield-user',
+  settings: 'settings-3',
+  audit: 'file-history'
 }
 
 export function visibleNavigation(groups: NavigationGroup[], role: string, pathname: string) {
@@ -35,26 +42,42 @@ export function navigation(p: Person) {
     ['/profile', 'ข้อมูลส่วนตัว', 'user-3']
   ]
 
-  const admin = [
-    ['/admin', 'ภาพรวม', 'dashboard'],
-    ['/admin/requests', 'จัดการคำร้อง', 'file-list-3'],
-    ['/admin/queue', 'จัดการคิว', 'order-play'],
-    ['/admin/work', 'ติดตามการดำเนินงาน', 'time'],
-    ['/admin/history', 'ประวัติคำร้อง', 'history'],
-    ['/admin/returned', 'คำร้องที่แจ้งกลับ', 'corner-up-left'],
-    ['/admin/reports', 'สถิติและรายงาน', 'bar-chart-2']
-  ]
-
-  const groups: { name: string; items: string[][] }[] = []
+  const groups: NavigationGroup[] = []
 
   if (p.role === 'ADMIN') {
-    groups.push({ name: 'งานเจ้าหน้าที่', items: admin })
+    groups.push(
+      {
+        name: 'งานคำร้อง',
+        items: [
+          ['/admin', 'ภาพรวมงานเจ้าหน้าที่', 'dashboard'],
+          ['/admin/queue', 'คิวรอรับเรื่อง', 'order-play'],
+          ['/admin/work', 'ติดตามงานค้าง', 'time'],
+          ['/admin/requests', 'คำร้องทั้งหมด', 'file-list-3'],
+          ['/admin/returned', 'คำร้องนอกขอบเขต', 'corner-up-left']
+        ]
+      },
+      {
+        name: 'รายงานและประวัติ',
+        items: [
+          ['/admin/reports', 'สถิติและรายงาน', 'bar-chart-2'],
+          ['/admin/history', 'ประวัติคำร้อง', 'history']
+        ]
+      },
+      {
+        name: 'คลังข้อมูลมหาวิทยาลัย',
+        items: [
+          ['/admin/proposals', 'คลังข้อเสนอโครงการ', 'file-search'],
+          ['/admin/departments', 'ค้นหาหน่วยงาน', 'building-4'],
+          ['/admin/warehouse', 'ตรวจสอบการเชื่อมต่อ', 'database-2']
+        ]
+      }
+    )
 
     const items = Object.entries(managed)
       .filter(([, v]) => allowed(p, v[1]))
-      .map(([key, v]) => ['/admin/manage/' + key, v[0], managedIcons[key as keyof typeof managed] ?? 'settings-3'])
+      .map(([key, v]) => ['/admin/manage/' + key, v[0], managedIcons[key as keyof typeof managed]])
 
-    if (items.length) groups.push({ name: 'บริหารจัดการ', items })
+    if (items.length) groups.push({ name: 'จัดการระบบ', items })
   }
 
   groups.push({ name: 'พื้นที่ส่วนบุคคล', items: personal })

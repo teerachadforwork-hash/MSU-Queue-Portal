@@ -39,15 +39,12 @@ test('management navigation is permission-specific', () => {
   const fixture = { role: 'USER', permissions: [] } as unknown as Person
 
   assert.equal(navigation(fixture).length, 1)
-  assert.equal(navigation({ ...fixture, role: 'ADMIN' }).length, 2)
+  assert.ok(!navigation({ ...fixture, role: 'ADMIN' }).some(group => group.name === 'จัดการระบบ'))
   const groups = navigation({ ...fixture, role: 'ADMIN', permissions: ['audit', 'staff'] })
 
   assert.deepEqual(
-    groups[1].items.map(x => [x[0], x[2]]),
-    [
-      ['/admin/manage/staff', 'team'],
-      ['/admin/manage/audit', 'settings-3']
-    ]
+    groups.find(group => group.name === 'จัดการระบบ')?.items.map(([href]) => href),
+    ['/admin/manage/staff', '/admin/manage/audit']
   )
 })
 test('staff and personal navigation stay separated by workspace', () => {
@@ -59,7 +56,7 @@ test('staff and personal navigation stay separated by workspace', () => {
   const personalWorkspace = visibleNavigation(staffGroups, staff.role, '/home')
   const personWorkspace = visibleNavigation(personalGroups, person.role, '/admin')
 
-  assert.deepEqual(staffWorkspace.map(group => group.name), ['งานเจ้าหน้าที่'])
+  assert.deepEqual(staffWorkspace.map(group => group.name), ['งานคำร้อง', 'รายงานและประวัติ', 'คลังข้อมูลมหาวิทยาลัย'])
   assert.ok(staffWorkspace.flatMap(group => group.items).every(([href]) => href.startsWith('/admin')))
   assert.deepEqual(personalWorkspace.map(group => group.name), ['พื้นที่ส่วนบุคคล'])
   assert.ok(personalWorkspace.flatMap(group => group.items).every(([href]) => !href.startsWith('/admin')))

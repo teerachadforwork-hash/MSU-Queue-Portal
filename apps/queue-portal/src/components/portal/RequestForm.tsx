@@ -13,13 +13,15 @@ interface Choice {
 export function RequestForm({
   services,
   categories,
+  attachmentNames,
   initial,
   formKey,
   back,
   policy
 }: {
-  services: (Choice & { categories: string[] })[]
+  services: (Choice & { scope: string; categories: string[] })[]
   categories: Choice[]
+  attachmentNames: string[]
   initial?: {
     id: string
     service_id: string
@@ -33,91 +35,184 @@ export function RequestForm({
   back: string
   policy: { file_mb: number; file_types: string[] }
 }) {
-  const [service, setService] = useState(initial?.service_id ?? '')
+  const [service, setService] = useState(services.find(s => s.id === initial?.service_id)?.id ?? '')
+  const [subject, setSubject] = useState(initial?.subject ?? '')
+  const [fileError, setFileError] = useState('')
 
   const edits = initial?.edit
   const selected = services.find(s => s.id === service)
   const availableCategories = categories.filter(c => selected?.categories.includes(c.id))
+  const currentCategory = initial?.service_id === service && availableCategories.find(c => c.id === initial.category_id)
+  const defaultCategory = currentCategory
+    ? currentCategory.id
+    : availableCategories.length === 1
+      ? availableCategories[0].id
+      : ''
+  const fileSlots = Math.max(0, 3 - attachmentNames.length)
+  const extensions = policy.file_types.includes('jpg') ? [...policy.file_types, 'jpeg'] : policy.file_types
+
+  function checkFiles(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? [])
+    let message = ''
+
+    if (files.length > fileSlots) message = 'เลือกได้อีกไม่เกิน ' + fileSlots + ' ไฟล์'
+    else if (files.some(file => file.size > policy.file_mb * 1024 * 1024))
+      message = 'แต่ละไฟล์ต้องมีขนาดไม่เกิน ' + policy.file_mb + ' MB'
+    else if (files.some(file => !extensions.some(ext => file.name.toLowerCase().endsWith('.' + ext))))
+      message = 'เลือกไฟล์ชนิด ' + extensions.join(', ')
+
+    input.setCustomValidity(message)
+    setFileError(message)
+  }
+
+  if (!services.length && !edits) {
+    return (
+      <div className='flow'>
+        <Alert severity='info'>
+          <strong>ยังไม่มีระบบที่พร้อมรับคำร้อง</strong>
+          <p>ติดต่อกองแผนงานเพื่อสอบถามการเปิดรับเรื่อง หรือตรวจสอบคำร้องที่เคยส่งไว้</p>
+        </Alert>
+        <div>
+          <Button href='/requests' variant='outlined'>
+            ติดตามคำร้องของฉัน
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <PostForm
       action={edits ? 'update' : 'create'}
       back={back}
-      confirm={edits ? 'บันทึกการแก้ไขและคำนวณคิวใหม่หรือไม่' : 'ส่งคำร้องนี้ให้กองแผนงานหรือไม่'}
+      confirm={
+        edits
+          ? 'บันทึกการแก้ไข ' + initial.id + ' และคำนวณคิวใหม่หรือไม่'
+          : 'ส่งคำร้อง “' + subject.trim() + '” สำหรับ' + (selected?.name ?? '') + ' ให้กองแผนงานหรือไม่'
+      }
       hidden={{
         key: formKey,
         ...(edits && initial ? { id: initial.id, view: 'personal', op: 'edit', version: initial.version } : {}),
         original: initial && !edits ? initial.id : ''
       }}
     >
-      <div className='form-grid'>
-        {edits ? (
+      <fieldset className='request-fields'>
+        <legend>เรื่องที่ต้องการติดต่อ</legend>
+        <div className='form-grid'>
+          {edits ? (
+            <TextField
+              id='request-service'
+              label='ระบบสารสนเทศ'
+              value={selected?.name ?? service}
+              slotProps={{ input: { readOnly: true } }}
+            />
+          ) : (
+            <Select
+              id='request-service'
+              name='service'
+              label='ระบบสารสนเทศ'
+              required
+              value={service}
+              options={services}
+              empty='เลือกระบบสารสนเทศ'
+              onChange={setService}
+            />
+          )}
+          <Select
+            key={service}
+            id='request-category'
+            required
+            name='category'
+            label='ประเภทคำร้อง'
+            disabled={!availableCategories.length}
+            empty={!selected ? 'เลือกระบบสารสนเทศก่อน' : 'เลือกประเภทคำร้อง'}
+            value={defaultCategory}
+            options={availableCategories}
+          />
+        </div>
+        {selected?.scope && (
+          <p className='service-scope'>
+            <strong>ขอบเขตบริการ</strong> {selected.scope}
+          </p>
+        )}
+        {selected && !availableCategories.length && (
+          <Alert severity='info'>ระบบนี้ยังไม่มีประเภทคำร้องที่เปิดรับ</Alert>
+        )}
+      </fieldset>
+      <fieldset className='request-fields'>
+        <legend>ข้อมูลที่ต้องการแจ้ง</legend>
+        <TextField
+          id='request-subject'
+          required
+          name='subject'
+          label='หัวข้อคำร้อง'
+          inputProps={{ maxLength: 200 }}
+          placeholder='เช่น บันทึกข้อมูลโครงการไม่ได้'
+          value={subject}
+          onChange={e => setSubject(e.target.value)}
+        />
+        <TextField
+          id='request-description'
+          required
+          multiline
+          minRows={4}
+          name='description'
+          label='รายละเอียดคำร้อง'
+          helperText='ระบุสิ่งที่ต้องการให้ช่วย หากพบปัญหา โปรดบอกขั้นตอนและข้อความที่ระบบแสดง'
+          inputProps={{ maxLength: 5000 }}
+          defaultValue={initial?.description}
+        />
+      </fieldset>
+      <fieldset className='request-fields'>
+        <legend>เอกสารประกอบ (ถ้ามี)</legend>
+        {attachmentNames.length > 0 && (
+          <div>
+            <strong>ไฟล์ที่แนบไว้แล้ว</strong>
+            <ul className='request-files-list'>
+              {attachmentNames.map((name, index) => (
+                <li key={index}>{name}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {fileSlots > 0 ? (
           <TextField
-            id='request-service'
-            label='ระบบสารสนเทศ'
-            value={selected?.name ?? service}
-            slotProps={{ input: { readOnly: true } }}
+            id='request-files'
+            name='files'
+            type='file'
+            label='เลือกไฟล์แนบ'
+            error={!!fileError}
+            helperText={
+              fileError ||
+              'เลือกได้' +
+                (attachmentNames.length ? 'อีก' : '') +
+                'ไม่เกิน ' +
+                fileSlots +
+                ' ไฟล์ ไฟล์ละไม่เกิน ' +
+                policy.file_mb +
+                ' MB · ' +
+                extensions.join(', ')
+            }
+            slotProps={{
+              inputLabel: { shrink: true },
+              htmlInput: {
+                multiple: true,
+                accept: extensions.map(t => '.' + t).join(','),
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => checkFiles(event.currentTarget)
+              }
+            }}
           />
         ) : (
-          <Select
-            id='request-service'
-            name='service'
-            label='ระบบสารสนเทศ'
-            required
-            value={service}
-            options={services}
-            empty='เลือกระบบสารสนเทศ'
-            onChange={setService}
-          />
+          <p className='subtle'>แนบครบ 3 ไฟล์แล้ว</p>
         )}
-        <Select
-          key={service}
-          id='request-category'
-          required
-          name='category'
-          label='ประเภทคำร้อง'
-          disabled={!availableCategories.length}
-          empty={!selected ? 'เลือกระบบสารสนเทศก่อน' : 'เลือกประเภทคำร้อง'}
-          value={initial?.service_id === service ? initial.category_id : ''}
-          options={availableCategories}
-        />
-      </div>
-      <TextField
-        id='request-subject'
-        required
-        name='subject'
-        label='หัวข้อคำร้อง'
-        inputProps={{ maxLength: 200 }}
-        defaultValue={initial?.subject}
-      />
-      <TextField
-        id='request-description'
-        required
-        multiline
-        minRows={4}
-        name='description'
-        label='รายละเอียดคำร้อง'
-        inputProps={{ maxLength: 5000 }}
-        defaultValue={initial?.description}
-      />
-      <TextField
-        id='request-files'
-        name='files'
-        type='file'
-        label='ไฟล์แนบ (ถ้ามี)'
-        helperText={'รวมไม่เกิน 3 ไฟล์ ไฟล์ละ ' + policy.file_mb + ' MB · ' + policy.file_types.join(', ')}
-        slotProps={{
-          inputLabel: { shrink: true },
-          htmlInput: { multiple: true, accept: policy.file_types.map(t => '.' + t).join(',') }
-        }}
-      />
-      {selected && !availableCategories.length && <Alert severity='info'>ระบบนี้ยังไม่มีประเภทคำร้องที่เปิดรับ</Alert>}
-      {!services.length && <Alert severity='info'>ยังไม่มีระบบที่พร้อมรับคำร้อง</Alert>}
+      </fieldset>
       <div className='actions'>
         <Button variant='contained' type='submit' disabled={!availableCategories.length}>
           {edits ? 'บันทึกการแก้ไข' : 'ส่งคำร้อง'}
         </Button>
-        <Button href={edits ? '/requests/' + initial?.id : '/requests'}>กลับรายการ</Button>
+        <Button href={initial ? '/requests/' + initial.id : '/requests'}>
+          {initial ? 'กลับไปดูคำร้องเดิม' : 'กลับรายการคำร้อง'}
+        </Button>
       </div>
     </PostForm>
   )

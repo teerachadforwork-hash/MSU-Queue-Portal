@@ -59,8 +59,12 @@ return (view === 'admin' ? '/admin' : '') + '/requests/' + id + '?saved=1'
           const area = required(form, 'area', 40)
 
           await manage(db, p, area, form)
-          
-return '/admin/manage/' + area + '?saved=1'
+
+          if (form.get('op') === 'master' || form.get('op') === 'masterCreate') {
+            return '/admin/manage/' + area + '?kind=' + encodeURIComponent(String(form.get('kind'))) + '&saved=1#master-data'
+          }
+
+          return '/admin/manage/' + area + '?saved=1'
         }
 
         if (action === 'preset') {

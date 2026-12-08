@@ -126,9 +126,10 @@ export async function submit(db: DB, p: Person, form: FormData) {
   const [seq] = await rows<{ n: string }>("SELECT nextval('request_serial') n", [], db)
   const id = 'REQ-' + year + '-' + String(seq.n).padStart(6, '0')
 
+  // Existing databases require a non-null value in the retired faculty_group column.
   await db.query(
     `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline,original)
- SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING',$13,$14,coalesce((SELECT parent FROM master WHERE kind='faculty' AND id=$13),''),$15,$16,$17,work_deadline($9,$18),$19`,
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING',$13,$14,'',$15,$16,$17,work_deadline($9,$18),$19)`,
     [
       id,
       key,

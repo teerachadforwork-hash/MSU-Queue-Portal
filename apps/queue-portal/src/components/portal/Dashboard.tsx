@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Button, Card, TextField } from '@mui/material'
 
 import { Panel, RequestTable, Denied } from './Common'
+import { PersonalRequests } from './PersonalRequests'
 import { requireUser } from '@/server/auth'
 import { fiscalPeriod, priorities, statuses, tracking, thaiDate } from '@/domain/model'
 import { summaries, ticketList } from '@/server/query'
@@ -85,7 +86,11 @@ export default async function Dashboard({ view, params }: { view: View; params: 
 
   if (admin && p.role !== 'ADMIN') return <Denied />
   const year = params.year ?? String(fiscalPeriod(new Date()).year)
-  const [data, list] = await Promise.all([summaries(p, view, { year }), ticketList(p, view, 'requests', { year })])
+
+  const [data, list] = await Promise.all([
+    summaries(p, view, { year }),
+    ticketList(p, view, 'requests', admin ? { year } : {})
+  ])
 
   const counts = Object.fromEntries(data.status.map(x => [x.label, x.n])),
     sla = Object.fromEntries((data.sla ?? []).map(x => [x.label, x.n]))
@@ -97,62 +102,71 @@ export default async function Dashboard({ view, params }: { view: View; params: 
   const href = (area: string, filters: Record<string, string> = {}) =>
     listingPath + '/' + area + '?' + new URLSearchParams({ year, ...filters })
 
-  const cards = [
-    { label: 'คำร้องทั้งหมด', count: list.total, icon: 'file-list-3', href: href('requests') },
+  const total = {
+    label: 'คำร้องทั้งหมด',
+    count: data.status.reduce((sum, x) => sum + x.n, 0),
+    icon: 'file-list-3',
+    href: href('requests')
+  }
+
+  const pending = {
+    label: admin ? 'รอรับเรื่อง' : 'รอดำเนินการ',
+    count: counts.PENDING || 0,
+    icon: 'hourglass',
+    href: admin ? href('queue') : href('requests', { status: 'PENDING' })
+  }
+
+  const inProgress = {
+    label: 'กำลังดำเนินการ',
+    count: counts.IN_PROGRESS || 0,
+    icon: 'progress-4',
+    href: href(admin ? 'work' : 'requests', { status: 'IN_PROGRESS' })
+  }
+
+  const completed = {
+    label: 'เสร็จสิ้น',
+    count: counts.COMPLETED || 0,
+    icon: 'checkbox-circle',
+    href: href('requests', { status: 'COMPLETED' })
+  }
+
+  const cards = admin
+    ? [
+        pending,
+        inProgress,
+        { label: 'ใกล้ครบกำหนด', count: sla.DUE_SOON || 0, icon: 'timer', href: href('work', { sla: 'DUE_SOON' }) },
+        { label: 'เกินกำหนด', count: sla.OVERDUE || 0, icon: 'alarm-warning', href: href('work', { sla: 'OVERDUE' }) }
+      ]
+    : [
+        pending,
+        {
+          label: 'รับเรื่องแล้ว',
+          count: counts.ACCEPTED || 0,
+          icon: 'inbox-archive',
+          href: href('requests', { status: 'ACCEPTED' })
+        },
+        inProgress,
+        completed
+      ]
+
+  const otherStatuses = [
+    total,
+    { label: 'งานค้างทั้งหมด', count: open, icon: 'folder-open', href: href('work') },
     {
-      label: 'รอดำเนินการ',
-      count: counts.PENDING || 0,
-      icon: 'hourglass',
-      href: href('requests', { status: 'PENDING' })
+      label: 'รับเรื่องแล้ว',
+      count: counts.ACCEPTED || 0,
+      icon: 'inbox-archive',
+      href: href('work', { status: 'ACCEPTED' })
     },
+    completed,
+    { label: 'นอกขอบเขต', count: counts.OUT_OF_SCOPE || 0, icon: 'corner-up-left', href: href('returned') },
     {
-      label: 'กำลังดำเนินการ',
-      count: counts.IN_PROGRESS || 0,
-      icon: 'progress-4',
-      href: href('requests', { status: 'IN_PROGRESS' })
-    },
-    {
-      label: 'เสร็จสิ้น',
-      count: counts.COMPLETED || 0,
-      icon: 'checkbox-circle',
-      href: href('requests', { status: 'COMPLETED' })
+      label: 'ยกเลิกคำร้อง',
+      count: counts.CANCELLED || 0,
+      icon: 'close-circle',
+      href: href('requests', { status: 'CANCELLED' })
     }
   ]
-
-  if (admin)
-    cards.push(
-      {
-        label: 'รับเรื่องแล้ว',
-        count: counts.ACCEPTED || 0,
-        icon: 'inbox-archive',
-        href: href('requests', { status: 'ACCEPTED' })
-      },
-      { label: 'งานคงค้าง', count: open, icon: 'folder-open', href: href('work') },
-      {
-        label: 'เกินกำหนด',
-        count: sla.OVERDUE || 0,
-        icon: 'alarm-warning',
-        href: href('requests', { sla: 'OVERDUE' })
-      },
-      {
-        label: 'นอกขอบเขต',
-        count: counts.OUT_OF_SCOPE || 0,
-        icon: 'corner-up-left',
-        href: href('requests', { status: 'OUT_OF_SCOPE' })
-      },
-      {
-        label: 'ใกล้ครบกำหนด',
-        count: sla.DUE_SOON || 0,
-        icon: 'timer',
-        href: href('requests', { sla: 'DUE_SOON' })
-      },
-      {
-        label: 'ยกเลิกคำร้อง',
-        count: counts.CANCELLED || 0,
-        icon: 'close-circle',
-        href: href('requests', { status: 'CANCELLED' })
-      }
-    )
 
   const metrics = (items: typeof cards) => (
     <div className='metrics'>
@@ -174,11 +188,11 @@ export default async function Dashboard({ view, params }: { view: View; params: 
   )
 
   return (
-    <div className='flow'>
+    <div className={admin ? 'dashboard-page flow staff-dashboard' : 'dashboard-page flow'}>
       <header className='dashboard-banner'>
         <div>
           <div className='banner-section'>{admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}</div>
-          <h1 className='page-title'>{admin ? 'ภาพรวมการให้บริการ' : 'ภาพรวมคำร้องของฉัน'}</h1>
+          <h1 className='page-title'>{admin ? 'ภาพรวมงานเจ้าหน้าที่' : 'ภาพรวมคำร้องของฉัน'}</h1>
           <p>
             {p.name} · {thaiDate(new Date())}
           </p>
@@ -188,13 +202,37 @@ export default async function Dashboard({ view, params }: { view: View; params: 
           href={admin ? '/admin/queue' : '/requests/new'}
           startIcon={<i aria-hidden='true' className={admin ? 'ri-list-ordered' : 'ri-add-line'} />}
         >
-          {admin ? 'เปิดคิวงาน' : 'ส่งคำร้องใหม่'}
+          {admin ? 'เปิดคิวรอรับเรื่อง' : 'ส่งคำร้องใหม่'}
         </Button>
       </header>
+      {!admin && (
+        <Card component='section' className='panel'>
+          <div className='personal-section-heading'>
+            <h2 className='section-title'>คำร้องล่าสุดของฉัน</h2>
+            <Button
+              href='/requests'
+              variant='contained'
+              color='primary'
+              endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
+            >
+              ดูคำร้องทั้งหมด
+            </Button>
+          </div>
+          {list.items.length ? (
+            <PersonalRequests items={list.items.slice(0, 3)} />
+          ) : (
+            <div className='personal-empty'>
+              <i aria-hidden='true' className='ri-inbox-line' />
+              <strong>คุณยังไม่มีคำร้อง</strong>
+              <p>เมื่อส่งคำร้องแล้ว คุณจะติดตามลำดับคิวและดูผลได้ที่นี่</p>
+            </div>
+          )}
+        </Card>
+      )}
       <section className='flow' aria-labelledby='summary-title'>
         <div className='caption-row summary-heading'>
           <h2 id='summary-title' className='section-title'>
-            สรุปคำร้องประจำปี
+            {admin ? 'งานที่ต้องติดตาม' : 'สรุปคำร้องปีงบประมาณ ' + year}
           </h2>
           <form className='actions'>
             <TextField
@@ -211,28 +249,41 @@ export default async function Dashboard({ view, params }: { view: View; params: 
             </Button>
           </form>
         </div>
-        {metrics(cards.slice(0, 4))}
+        {metrics(cards)}
+        {!admin && (
+          <Button href={total.href} variant='contained' color='primary'>
+            ดูทั้ง {total.count.toLocaleString('th-TH')} คำร้องในปีงบประมาณนี้
+          </Button>
+        )}
         {admin && (
           <details className='extra-metrics'>
             <summary>สถานะงานเพิ่มเติม</summary>
-            {metrics(cards.slice(4))}
+            {metrics(otherStatuses)}
           </details>
         )}
       </section>
-      <Panel title='คำร้องล่าสุด'>
-        <RequestTable items={list.items.slice(0, 5)} view={view} />
-        <Button
-          className='view-all'
-          href={href('requests')}
-          endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
-        >
-          ดูคำร้องทั้งหมด
-        </Button>
-      </Panel>
-      <Charts
-        data={data}
-        keys={admin ? ['month', 'priority', 'status', 'faculty', 'service', 'category'] : ['month', 'status']}
-      />
+      {admin && (
+        <Panel title='คำร้องล่าสุด'>
+          <RequestTable items={list.items.slice(0, 5)} view={view} />
+          <Button
+            className='view-all'
+            href={href('requests')}
+            variant='contained'
+            color='primary'
+            endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
+          >
+            ดูคำร้องทั้งหมด
+          </Button>
+        </Panel>
+      )}
+      {admin ? (
+        <Charts data={data} keys={['month', 'priority', 'status', 'faculty', 'service', 'category']} />
+      ) : (
+        <details className='personal-charts'>
+          <summary>ดูสถิติรายเดือนและสถานะคำร้อง ปีงบประมาณ {year}</summary>
+          <Charts data={data} keys={['month', 'status']} />
+        </details>
+      )}
     </div>
   )
 }
