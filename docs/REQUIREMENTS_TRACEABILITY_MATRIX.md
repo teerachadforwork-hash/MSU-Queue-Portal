@@ -87,7 +87,7 @@
 | A52 | Filter Month | — | — | Not Started |
 | A53 | Filter Submission Date | — | — | Not Started |
 | A54 | Filter Completion Date | — | — | Not Started |
-| A55 | Filter Faculty Group | — | — | Not Started |
+| A55 | Filter Faculty Group | — | — | Retired |
 | A56 | Filter Faculty | — | — | Not Started |
 | A57 | Filter Department | — | — | Not Started |
 | A58 | Filter Service Group | — | — | Not Started |
@@ -154,7 +154,7 @@
 | A119 | Manage Service Admins | — | — | Not Started |
 | A120 | Manage Service Categories | — | — | Not Started |
 | A121 | View Service Assignment History | — | — | Not Started |
-| A122 | Manage Faculty Groups | — | — | Not Started |
+| A122 | Manage Faculty Groups | — | — | Retired |
 | A123 | Manage Faculties | — | — | Not Started |
 | A124 | Manage Departments | — | — | Not Started |
 | A125 | Manage Request Categories | — | — | Not Started |
