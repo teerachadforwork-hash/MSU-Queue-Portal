@@ -205,30 +205,6 @@ export default async function Dashboard({ view, params }: { view: View; params: 
           {admin ? 'เปิดคิวรอรับเรื่อง' : 'ส่งคำร้องใหม่'}
         </Button>
       </header>
-      {!admin && (
-        <Card component='section' className='panel'>
-          <div className='personal-section-heading'>
-            <h2 className='section-title'>คำร้องล่าสุดของฉัน</h2>
-            <Button
-              href='/requests'
-              variant='contained'
-              color='primary'
-              endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
-            >
-              ดูคำร้องทั้งหมด
-            </Button>
-          </div>
-          {list.items.length ? (
-            <PersonalRequests items={list.items.slice(0, 3)} />
-          ) : (
-            <div className='personal-empty'>
-              <i aria-hidden='true' className='ri-inbox-line' />
-              <strong>คุณยังไม่มีคำร้อง</strong>
-              <p>เมื่อส่งคำร้องแล้ว คุณจะติดตามลำดับคิวและดูผลได้ที่นี่</p>
-            </div>
-          )}
-        </Card>
-      )}
       <section className='flow' aria-labelledby='summary-title'>
         <div className='caption-row summary-heading'>
           <h2 id='summary-title' className='section-title'>
@@ -262,6 +238,30 @@ export default async function Dashboard({ view, params }: { view: View; params: 
           </details>
         )}
       </section>
+      {!admin && (
+        <Card component='section' className='panel'>
+          <div className='personal-section-heading'>
+            <h2 className='section-title'>คำร้องล่าสุดของฉัน</h2>
+            <Button
+              href='/requests'
+              variant='contained'
+              color='primary'
+              endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
+            >
+              ดูคำร้องทั้งหมด
+            </Button>
+          </div>
+          {list.items.length ? (
+            <PersonalRequests items={list.items.slice(0, 3)} />
+          ) : (
+            <div className='personal-empty'>
+              <i aria-hidden='true' className='ri-inbox-line' />
+              <strong>คุณยังไม่มีคำร้อง</strong>
+              <p>เมื่อส่งคำร้องแล้ว คุณจะติดตามลำดับคิวและดูผลได้ที่นี่</p>
+            </div>
+          )}
+        </Card>
+      )}
       {admin && (
         <Panel title='คำร้องล่าสุด'>
           <RequestTable items={list.items.slice(0, 5)} view={view} />

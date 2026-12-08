@@ -104,14 +104,17 @@ export default async function Detail({ id, view, params }: { id: string; view: V
 
   return (
     <div className='flow'>
-      <Header title={id} section={admin ? 'งานเจ้าหน้าที่ / รายละเอียดคำร้อง' : 'พื้นที่ส่วนบุคคล / รายละเอียดคำร้อง'}>
+      <Header
+        title={r.subject}
+        section={(admin ? 'งานเจ้าหน้าที่ / รายละเอียดคำร้อง' : 'พื้นที่ส่วนบุคคล / รายละเอียดคำร้อง') + ' · ' + id}
+      >
         <Button href={admin ? '/admin/requests' : '/requests'} variant='contained' color='primary'>
           กลับรายการ
         </Button>
       </Header>
       <Feedback params={params} />
       {!admin && <PersonalRequestStatus ticket={r} />}
-      <Panel title={admin ? r.subject : 'รายละเอียดที่แจ้ง'}>
+      <Panel title={admin ? 'รายละเอียดคำร้อง' : 'รายละเอียดที่แจ้ง'}>
         <div className='flow'>
           {admin && (
             <div>

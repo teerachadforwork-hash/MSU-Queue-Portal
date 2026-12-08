@@ -12,7 +12,7 @@ export function PersonalRequestStatus({ ticket: r }: { ticket: Ticket }) {
   const path = '/requests/' + r.id
 
   return (
-    <Panel title={r.subject}>
+    <Panel title='สถานะคำร้อง'>
       <div className='personal-status'>
         <div className='personal-status-line'>
           <StatusChip status={r.status} />

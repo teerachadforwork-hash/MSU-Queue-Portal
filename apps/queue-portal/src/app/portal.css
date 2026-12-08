@@ -30,7 +30,7 @@
   --portal-navy: #17365d;
   --portal-gold: #d4af37;
   --portal-row-hover: #bcd2e8;
-  --portal-row-hover-shadow: 0 4px 16px rgb(138, 170, 243);
+  --portal-row-hover-shadow: 0 4px 16px rgb(255, 255, 255);
 }
 [data-dark],
 [data-mui-color-scheme='dark'] {
@@ -42,6 +42,19 @@ body {
 }
 body {
   line-height: 1.6;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--mui-palette-text-primary);
+  font-weight: 700;
+  line-height: 1.35;
+}
+h1 {
+  line-height: 1.25;
 }
 :focus-visible {
   outline: 3px solid var(--mui-palette-primary-main);
@@ -288,6 +301,10 @@ table tbody tr.MuiTableRow-hover:hover {
 .ticket-ref {
   color: var(--mui-palette-primary-main);
   font-weight: 700;
+}
+.dashboard-page:not(.staff-dashboard) .ticket-ref {
+  color: var(--mui-palette-text-secondary);
+  font-size: 0.7rem;
 }
 .ticket-ref:hover,
 a.text-link:hover {
