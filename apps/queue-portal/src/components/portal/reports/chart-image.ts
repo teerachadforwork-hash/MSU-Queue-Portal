@@ -1,6 +1,19 @@
 type ImageFormat = 'png' | 'svg'
 export interface ImageLegend { label: string; color: string }
 const namespace = 'http://www.w3.org/2000/svg'
+const fontFamily = 'Mornamchi, Tahoma, sans-serif'
+
+// Standalone SVGs and images rendered on canvas do not inherit the portal stylesheet.
+async function chartFont(face: 'Regular' | 'Bold') {
+  const response = await fetch('/fonts/Mornamchi-' + face + '.woff2')
+  if (!response.ok) throw new Error('โหลดแบบอักษรสำหรับภาพกราฟไม่สำเร็จ')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const encoded = btoa(String.fromCharCode(...bytes))
+  const weight = face === 'Bold' ? '600 700' : '400 500'
+
+  return '@font-face{font-family:Mornamchi;font-weight:' + weight + ';src:url(data:font/woff2;base64,' + encoded + ')}'
+}
+
 const svgElement = (tag: string, attrs: Record<string, string | number>) => {
   const node = document.createElementNS(namespace, tag)
   for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,String(value))
@@ -17,13 +30,17 @@ export async function saveChartImage(plot: SVGSVGElement, format: ImageFormat, t
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
   if (!context) throw new Error('ไม่สามารถสร้างภาพกราฟได้')
-  const doc = svgElement('svg',{width,role:'img','aria-label':title,'font-family':'Mornamchi, Tahoma, sans-serif'})
+  const doc = svgElement('svg',{width,role:'img','aria-label':title,'font-family':fontFamily})
+  const style = svgElement('style',{})
+  style.textContent = (await Promise.all([chartFont('Regular'), chartFont('Bold')])).join('\n')
+  doc.append(style)
+  await document.fonts.ready
   const back = svgElement('rect',{width:'100%',height:'100%',fill:background})
   doc.append(back)
   let y = padding
 
   function write(text:string, size:number, x:number, bold=false) {
-    context!.font = (bold ? 'bold ' : '') + size + 'px Tahoma, sans-serif'
+    context!.font = (bold ? 'bold ' : '') + size + 'px ' + fontFamily
     let line = ''
     const push = () => {
       y += size + 7
@@ -57,7 +74,6 @@ export async function saveChartImage(plot: SVGSVGElement, format: ImageFormat, t
   const svgBlob = new Blob([xml],{type:'image/svg+xml;charset=utf-8'})
   let output=svgBlob
   if(format==='png') {
-    await document.fonts.ready
     const img=new Image()
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)
     await img.decode()

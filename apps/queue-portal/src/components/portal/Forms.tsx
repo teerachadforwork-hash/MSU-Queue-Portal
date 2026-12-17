@@ -1,8 +1,8 @@
 'use client'
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode, FormEvent } from 'react'
 
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, TextField } from '@mui/material'
 
 export function PostForm({
   action,
@@ -27,6 +27,20 @@ export function PostForm({
     [open, setOpen] = useState(false)
 
   const descriptionId = useId()
+
+  useEffect(() => {
+    if (!busy) return
+
+    function restore() {
+      locked.current = false
+      approved.current = false
+      setBusy(false)
+    }
+
+    window.addEventListener('pageshow', restore)
+
+    return () => window.removeEventListener('pageshow', restore)
+  }, [busy])
 
   function send(event: FormEvent) {
     if (locked.current) {
@@ -62,8 +76,12 @@ export function PostForm({
           <input key={k} type='hidden' name={k} value={v} />
         ))}
         {children}
-        {busy && <span role='status'>กำลังบันทึก…</span>}
       </form>
+      {busy && (
+        <div className='form-progress'>
+          <LinearProgress aria-label={action === 'login' ? 'กำลังเข้าสู่ระบบ' : 'กำลังบันทึก'} />
+        </div>
+      )}
       <Dialog aria-describedby={descriptionId} open={open} onClose={() => setOpen(false)}>
         <DialogTitle>ยืนยันการดำเนินการ</DialogTitle>
         <DialogContent id={descriptionId}>{confirm}</DialogContent>

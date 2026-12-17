@@ -158,6 +158,7 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
 
     check(target, 'ไม่พบบุคลากร')
 
+    check(target.permissions.every(x => p.permissions.includes(x)), 'ไม่สามารถแก้ไขบัญชีที่มีสิทธิ์สูงกว่า')
     if (area === 'permissions') {
       check(key !== p.id, 'ไม่สามารถเปลี่ยนสิทธิ์บัญชีที่ใช้งานอยู่')
       const selected = f.getAll('permissions').map(String)
@@ -170,10 +171,6 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
       await db.query('UPDATE directory SET permissions=$2 WHERE id=$1', [key, selected])
       await db.query('DELETE FROM sessions WHERE employee=$1', [key])
     } else {
-      check(
-        target.permissions.every(x => p.permissions.includes(x)),
-        'ไม่สามารถแก้ไขบัญชีที่มีสิทธิ์สูงกว่า'
-      )
       const { name, faculty, department, email, phone, role } = await readPersonProfile(db, f, target)
 
       check(key !== p.id || (role === target.role && enabled), 'ไม่สามารถเปลี่ยนบทบาทหรือระงับบัญชีที่กำลังใช้งานอยู่')
@@ -322,7 +319,15 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
       if (f.get(k)) sla[k] = numberField(f, k, 1, 2000)
     }
 
-    check((await db.query('UPDATE service SET sla_hours=$2 WHERE id=$1', [key, sla])).rowCount, 'ไม่พบระบบ')
+    const [service] = await rows<{ sla_hours: Partial<Record<Priority, number>> }>(
+      'SELECT sla_hours FROM service WHERE id=$1 FOR UPDATE', [key], db
+    )
+
+    check(service, 'ไม่พบระบบ')
+    if (f.has('previousSla')) {
+      check(f.get('previousSla') === JSON.stringify(service.sla_hours), 'ค่า SLA มีการเปลี่ยนแปลง กรุณาเลือกระบบและตรวจสอบค่าอีกครั้ง')
+    }
+    await db.query('UPDATE service SET sla_hours=$2 WHERE id=$1', [key, sla])
   } else check(false, 'รายการไม่ถูกต้อง')
   await db.query(
     "UPDATE service s SET active=false WHERE active AND NOT EXISTS(SELECT 1 FROM assignment a JOIN directory d ON a.staff=d.id WHERE a.service=s.id AND d.role='ADMIN' AND d.active AND d.available)"

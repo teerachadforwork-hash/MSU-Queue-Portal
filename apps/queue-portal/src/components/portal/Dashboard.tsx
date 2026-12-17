@@ -1,7 +1,9 @@
-import Link from 'next/link'
+import Form from 'next/form'
+import Image from 'next/image'
 
 import { Button, Card, TextField } from '@mui/material'
 
+import Link from '@/components/Link'
 import { Panel, RequestTable, Denied } from './Common'
 import { PersonalRequests } from './PersonalRequests'
 import { requireUser } from '@/server/auth'
@@ -106,6 +108,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     label: 'คำร้องทั้งหมด',
     count: data.status.reduce((sum, x) => sum + x.n, 0),
     icon: 'file-list-3',
+    color: 'primary',
     href: href('requests')
   }
 
@@ -113,6 +116,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     label: admin ? 'รอรับเรื่อง' : 'รอดำเนินการ',
     count: counts.PENDING || 0,
     icon: 'hourglass',
+    color: 'warning',
     href: admin ? href('queue') : href('requests', { status: 'PENDING' })
   }
 
@@ -120,6 +124,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     label: 'กำลังดำเนินการ',
     count: counts.IN_PROGRESS || 0,
     icon: 'progress-4',
+    color: 'primary',
     href: href(admin ? 'work' : 'requests', { status: 'IN_PROGRESS' })
   }
 
@@ -127,6 +132,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     label: 'เสร็จสิ้น',
     count: counts.COMPLETED || 0,
     icon: 'checkbox-circle',
+    color: 'success',
     href: href('requests', { status: 'COMPLETED' })
   }
 
@@ -134,8 +140,20 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     ? [
         pending,
         inProgress,
-        { label: 'ใกล้ครบกำหนด', count: sla.DUE_SOON || 0, icon: 'timer', href: href('work', { sla: 'DUE_SOON' }) },
-        { label: 'เกินกำหนด', count: sla.OVERDUE || 0, icon: 'alarm-warning', href: href('work', { sla: 'OVERDUE' }) }
+        {
+          label: 'ใกล้ครบกำหนด',
+          count: sla.DUE_SOON || 0,
+          icon: 'timer',
+          color: 'info',
+          href: href('work', { sla: 'DUE_SOON' })
+        },
+        {
+          label: 'เกินกำหนด',
+          count: sla.OVERDUE || 0,
+          icon: 'alarm-warning',
+          color: 'error',
+          href: href('work', { sla: 'OVERDUE' })
+        }
       ]
     : [
         pending,
@@ -143,6 +161,7 @@ export default async function Dashboard({ view, params }: { view: View; params: 
           label: 'รับเรื่องแล้ว',
           count: counts.ACCEPTED || 0,
           icon: 'inbox-archive',
+          color: 'info',
           href: href('requests', { status: 'ACCEPTED' })
         },
         inProgress,
@@ -151,36 +170,48 @@ export default async function Dashboard({ view, params }: { view: View; params: 
 
   const otherStatuses = [
     total,
-    { label: 'งานค้างทั้งหมด', count: open, icon: 'folder-open', href: href('work') },
+    { label: 'งานค้างทั้งหมด', count: open, icon: 'folder-open', color: 'warning', href: href('work') },
     {
       label: 'รับเรื่องแล้ว',
       count: counts.ACCEPTED || 0,
       icon: 'inbox-archive',
+      color: 'info',
       href: href('work', { status: 'ACCEPTED' })
     },
     completed,
-    { label: 'นอกขอบเขต', count: counts.OUT_OF_SCOPE || 0, icon: 'corner-up-left', href: href('returned') },
+    {
+      label: 'นอกขอบเขต',
+      count: counts.OUT_OF_SCOPE || 0,
+      icon: 'corner-up-left',
+      color: 'error',
+      href: href('returned')
+    },
     {
       label: 'ยกเลิกคำร้อง',
       count: counts.CANCELLED || 0,
       icon: 'close-circle',
+      color: 'secondary',
       href: href('requests', { status: 'CANCELLED' })
     }
   ]
 
   const metrics = (items: typeof cards) => (
     <div className='metrics'>
-      {items.map(({ label, count, icon, href }) => (
+      {items.map(({ label, count, icon, color, href }) => (
         <Link key={label} href={href} className='metric-link'>
-          <Card className='metric'>
-            <div className='caption-row'>
-              <span className='icon-tile'>
-                <i aria-hidden='true' className={'ri-' + icon + '-line'} />
-              </span>
-              <i aria-hidden='true' className='metric-arrow ri-arrow-right-up-line' />
-            </div>
-            <strong>{count.toLocaleString('th-TH')}</strong>
+          <Card
+            className='metric'
+            sx={{
+              '--metric-color': `var(--mui-palette-${color}-main)`,
+              '--metric-tint': `var(--mui-palette-${color}-lightOpacity)`
+            }}
+          >
+            <span className='icon-tile'>
+              <i aria-hidden='true' className={'ri-' + icon + '-line'} />
+            </span>
             <span className='metric-label'>{label}</span>
+            <strong>{count.toLocaleString('th-TH')}</strong>
+            <i aria-hidden='true' className='metric-arrow ri-arrow-right-up-line' />
           </Card>
         </Link>
       ))}
@@ -191,26 +222,35 @@ export default async function Dashboard({ view, params }: { view: View; params: 
     <div className={admin ? 'dashboard-page flow staff-dashboard' : 'dashboard-page flow'}>
       <header className='dashboard-banner'>
         <div>
-          <div className='banner-section'>{admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}</div>
           <h1 className='page-title'>{admin ? 'ภาพรวมงานเจ้าหน้าที่' : 'ภาพรวมคำร้องของฉัน'}</h1>
           <p>
-            {p.name} · {thaiDate(new Date())}
+            {p.name} <span className='banner-date'>{thaiDate(new Date())}</span>
           </p>
+          <Button
+            component={Link}
+            variant='contained'
+            href={admin ? '/admin/queue' : '/requests/new'}
+            startIcon={<i aria-hidden='true' className={admin ? 'ri-list-ordered' : 'ri-add-line'} />}
+          >
+            {admin ? 'เปิดคิวรอรับเรื่อง' : 'ส่งคำร้องใหม่'}
+          </Button>
         </div>
-        <Button
-          variant='contained'
-          href={admin ? '/admin/queue' : '/requests/new'}
-          startIcon={<i aria-hidden='true' className={admin ? 'ri-list-ordered' : 'ri-add-line'} />}
-        >
-          {admin ? 'เปิดคิวรอรับเรื่อง' : 'ส่งคำร้องใหม่'}
-        </Button>
+        <Image
+          src='/images/msupic.jpg'
+          loading='eager'
+          width={656}
+          height={400}
+          sizes='(max-width: 600px) 140px, 350px'
+          className='dashboard-art'
+          alt=''
+        />
       </header>
       <section className='flow' aria-labelledby='summary-title'>
         <div className='caption-row summary-heading'>
           <h2 id='summary-title' className='section-title'>
             {admin ? 'งานที่ต้องติดตาม' : 'สรุปคำร้องปีงบประมาณ ' + year}
           </h2>
-          <form className='actions'>
+          <Form action={admin ? '/admin' : '/home'} key={year} className='actions' scroll={false}>
             <TextField
               id='dashboard-fiscal-year'
               label='ปีงบประมาณ'
@@ -218,18 +258,26 @@ export default async function Dashboard({ view, params }: { view: View; params: 
               size='small'
               name='year'
               defaultValue={year}
-              sx={{ width: 135 }}
+              required
+              slotProps={{ htmlInput: { min: 2000, max: 2999 } }}
             />
-            <Button type='submit' variant='outlined'>
+            <Button type='submit' variant='contained'>
               แสดงผล
             </Button>
-          </form>
+          </Form>
         </div>
         {metrics(cards)}
         {!admin && (
-          <Button href={total.href} variant='contained' color='primary'>
-            ดูทั้ง {total.count.toLocaleString('th-TH')} คำร้องในปีงบประมาณนี้
-          </Button>
+          <div className='summary-links'>
+            <Button
+              component={Link}
+              href={total.href}
+              variant='contained'
+              endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
+            >
+              ดูคำร้องปีนี้ทั้งหมด ({total.count.toLocaleString('th-TH')})
+            </Button>
+          </div>
         )}
         {admin && (
           <details className='extra-metrics'>
@@ -244,7 +292,8 @@ export default async function Dashboard({ view, params }: { view: View; params: 
             <h2 className='section-title'>คำร้องล่าสุดของฉัน</h2>
             <Button
               href='/requests'
-              variant='contained'
+              component={Link}
+              variant='text'
               color='primary'
               endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
             >
@@ -268,7 +317,8 @@ export default async function Dashboard({ view, params }: { view: View; params: 
           <Button
             className='view-all'
             href={href('requests')}
-            variant='contained'
+            component={Link}
+            variant='text'
             color='primary'
             endIcon={<i aria-hidden='true' className='ri-arrow-right-line' />}
           >

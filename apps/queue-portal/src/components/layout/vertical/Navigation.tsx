@@ -109,7 +109,7 @@ const Navigation = (props: Props) => {
         if (e.key === 'Escape' && isToggled) toggleVerticalNav(false)
       }}
       collapsedWidth={68}
-      backgroundColor='var(--mui-palette-background-default)'
+      backgroundColor='var(--mui-palette-background-paper)'
       // eslint-disable-next-line lines-around-comment
       // The following condition adds the data-dark attribute to the VerticalNav component
       // when semiDark is enabled and the mode or systemMode is light
@@ -121,8 +121,9 @@ const Navigation = (props: Props) => {
       {/* Nav Header including Logo & nav toggle icons  */}
       <NavHeader>
         {!compact && (
-          <Link href={pathname.startsWith('/admin') ? '/admin' : '/home'} aria-label='กลับหน้าหลัก'>
+          <Link className='nav-brand' href={pathname.startsWith('/admin') ? '/admin' : '/home'} aria-label='กลับหน้าหลัก'>
             <Logo />
+            <span>Queue</span>
           </Link>
         )}
         <IconButton

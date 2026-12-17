@@ -24,14 +24,16 @@ async function openSession(employee, width, height) {
   page.setDefaultTimeout(35000)
   page.on('pageerror', e => errors.push(e.message))
   await page.goto(origin + '/login')
-  await page.getByRole('textbox', { name: 'รหัสพนักงาน' }).fill(employee)
-  await page.locator('input[name=password]').fill('Queue-Demo-70')
+  await page.getByRole('button', { name: 'เลือกบัญชีสำหรับทดลองใช้งาน' }).click()
+  await page.getByRole('button', { name: new RegExp(employee) }).click()
+  assert.equal(await page.getByRole('textbox', { name: 'รหัสพนักงาน' }).inputValue(), employee)
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'login-submit')
   await Promise.all([
     page.waitForURL(url => url.pathname === (employee.startsWith('TEST-U') ? '/home' : '/admin')),
     page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click()
   ])
-  
-return { context, page }
+
+  return { context, page }
 }
 
 async function screen(page, path, title) {
@@ -80,7 +82,9 @@ try {
 
   await recent.getByText(/ลำดับคิว/).waitFor()
   await recent.click()
-  await user.getByRole('heading', { name: id, exact: true }).waitFor()
+  await user.getByRole('heading', { name: 'ตรวจรับระบบทดสอบผ่านหน้าจอ', exact: true }).waitFor()
+  await user.locator('.eyebrow').filter({ hasText: id }).waitFor()
+  await user.locator('#portal-nav a[href="/requests"][aria-current="page"]').waitFor({ state: 'attached' })
   await user.getByRole('link', { name: 'แก้ไขคำร้อง', exact: true }).click()
   await user.getByRole('button', { name: 'เปิดเมนูหลัก' }).waitFor()
   await user.getByLabel('หัวข้อคำร้อง').fill('แก้ไขข้อมูลคำร้องทดสอบ')
@@ -103,6 +107,21 @@ try {
   const { page: admin, context: a } = await openSession('TEST-A01', 1440, 960)
 
   await layout(admin)
+  const row = admin.locator('.request-table tbody tr').first()
+
+  await row.waitFor()
+  await admin.evaluate(() => document.fonts.ready)
+  assert.ok(await row.evaluate(el => getComputedStyle(el).fontFamily.startsWith('Mornamchi')))
+  assert.ok(await admin.evaluate(() => Array.from(document.fonts).some(f => f.family === 'Mornamchi' && f.status === 'loaded')))
+  await row.hover()
+  await admin.waitForFunction(() => {
+    const table = document.querySelector('.request-table')
+    const hovered = table.querySelector('tbody tr:hover')
+
+    return hovered && getComputedStyle(hovered).boxShadow !== 'none' && getComputedStyle(table).boxShadow !== 'none'
+  })
+  await admin.mouse.move(1, 1)
+  await admin.waitForFunction(() => getComputedStyle(document.querySelector('.request-table tbody tr')).boxShadow === 'none')
   await admin.screenshot({ path: '.portal-dev/qa/admin-desktop.png' })
   await screen(admin, '/admin/queue?priority=LOW&minQueue=1', 'คิวรอรับเรื่อง')
   assert.equal(await admin.locator('[name=facultyGroup]').count(), 0)
@@ -131,6 +150,12 @@ try {
   assert.ok((await print.text()).includes('<table>'))
   const { page: manager, context: m } = await openSession('TEST-M01', 768, 1024)
 
+  for (const path of ['/admin/proposals', '/admin/warehouse']) {
+    const response = await manager.goto(origin + path)
+
+    assert.equal(response.status(), 404, path)
+  }
+
   for (const [area, title] of Object.entries({
     staff: 'เจ้าหน้าที่',
     services: 'ระบบสารสนเทศ',
@@ -144,6 +169,15 @@ try {
     await screen(manager, '/admin/manage/' + area, title)
     await layout(manager)
   }
+
+  await manager.goto(origin + '/admin/manage/staff')
+  await manager.locator('.staff-table').waitFor()
+  await manager.setViewportSize({ width: 390, height: 844 })
+  await layout(manager)
+  assert.equal(await manager.locator('.staff-table tbody td[data-label]').count(), 6 * await manager.locator('.staff-table tbody tr').count())
+  const removedDepartmentsPage = await manager.goto(origin + '/admin/departments')
+
+  assert.equal(removedDepartmentsPage.status(), 404)
 
   await screen(manager, '/admin/manage/units', 'คณะและหน่วยงาน')
   await manager.getByRole('link', { name: 'เพิ่มคณะ / วิทยาลัย' }).click()
@@ -159,8 +193,8 @@ try {
   await manager.setViewportSize({ width: 390, height: 844 })
   await layout(manager)
 
-  assert.equal((await m.request.get(origin + '/api/technical/models')).status(), 200)
-  assert.equal((await a.request.get(origin + '/api/technical/models')).status(), 403)
+  assert.equal((await m.request.get(origin + '/api/technical/models')).status(), 404)
+  assert.equal((await a.request.get(origin + '/api/technical/models')).status(), 404)
   assert.deepEqual(errors, [])
   console.log(
     'PASS browser · login/logout, submit/cancel, role boundaries, empty state, 3 viewports, management, scoped XLSX/CSV/PDF/print; fixture ' +

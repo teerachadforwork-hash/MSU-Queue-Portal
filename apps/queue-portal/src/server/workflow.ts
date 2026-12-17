@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto'
 
-import { predict, savePrediction } from './inference'
 import { log, rows } from './db'
 import type { DB } from './db'
-import { check, fiscalPeriod, transitions, allowed } from '../domain/model'
+import { check, classifyPriority, fiscalPeriod, transitions, allowed } from '../domain/model'
 import type { Person, Service, Status } from '../domain/model'
 import { one, policy } from './query'
 import type { View } from './query'
+
+// Preserve the remaining working time, or the lateness already accrued, when a pause ends.
+const deadlineAfterPause = `CASE
+  WHEN paused IS NULL THEN deadline
+  WHEN deadline > paused THEN work_deadline(now(), business_hours_between(paused, deadline))
+  ELSE now() - (paused - deadline)
+END`
 
 export function field(form: FormData, key: string, max = 5000) {
   const value = form.get(key)
@@ -69,12 +75,12 @@ async function attach(db: DB, form: FormData, id: string) {
           .endsWith('.' + ext),
       'ชนิดไฟล์หรือเนื้อหาไฟล์แนบไม่ถูกต้อง'
     )
-    await db.query('INSERT INTO attachment VALUES($1,$2,$3,$4,$5)', [
+    await db.query('INSERT INTO attachment(id,request_id,name,mime,base64) VALUES($1,$2,$3,$4,$5)', [
       randomUUID(),
       id,
       file.name.replace(/[\\/\r\n\u0000]/g, '_').slice(-160),
       ext === 'pdf' ? 'application/pdf' : 'image/' + (ext === 'jpg' ? 'jpeg' : ext),
-      bytes
+      bytes.toString('base64')
     ])
   }
 }
@@ -120,8 +126,7 @@ export async function submit(db: DB, p: Person, form: FormData) {
 
   const now = new Date(),
     { year, quarter } = fiscalPeriod(now),
-    prediction = await predict(db, p, subject, description),
-    priority = prediction.priority
+    priority = classifyPriority(subject, description)
 
   const [seq] = await rows<{ n: string }>("SELECT nextval('request_serial') n", [], db)
   const id = 'REQ-' + year + '-' + String(seq.n).padStart(6, '0')
@@ -155,7 +160,6 @@ export async function submit(db: DB, p: Person, form: FormData) {
   await attach(db, form, id)
   await log(db, p.id, 'create', '', id, 'PENDING')
   await log(db, 'system', 'assign', assigned.staff, id)
-  await savePrediction(db, id, prediction)
   await recordQueue(db)
   
 return id
@@ -191,8 +195,7 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
 
       check(s, 'ประเภทคำร้องไม่ถูกต้อง')
 
-      const prediction = await predict(db, p, subject, description),
-        priority = prediction.priority
+      const priority = classifyPriority(subject, description)
 
       await change(
         'subject=$2,description=$3,priority=$4,category_id=$5,deadline=work_deadline(entered,$6)',
@@ -203,13 +206,12 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
         s.sla_hours[priority] ?? (await policy(db)).sla_hours[priority]
       )
       await attach(db, form, id)
-      await savePrediction(db, id, prediction)
     } else if (action === 'ack') {
       check(r.status === 'COMPLETED' && !r.acknowledged, 'ไม่สามารถยืนยันผลได้')
       await change('acknowledged=now()')
     } else {
       check(action === 'CANCELLED' && r.status === 'PENDING', 'ยกเลิกได้เฉพาะก่อนรับเรื่อง')
-      await change("status='CANCELLED',finished=now()")
+      await change("status='CANCELLED',finished=now(),extension_hours=NULL,extension_reason=NULL")
     }
   } else {
     check(r.staff_id === p.id || (action === 'approve' && allowed(p, 'extensions')), 'ดำเนินการได้เฉพาะงานที่รับผิดชอบ')
@@ -220,13 +222,14 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
         check(note, 'กรุณาระบุผลการดำเนินงานหรือเหตุผล')
       if (action === 'COMPLETED')
         await change(
-          'status=$2,resolution=$3,finished=now(),finish_fiscal=$4,paused=NULL,extension_hours=NULL',
+          `status=$2,resolution=$3,finished=now(),finish_fiscal=$4,deadline=${deadlineAfterPause},
+           paused=NULL,extension_hours=NULL,extension_reason=NULL`,
           action,
           note,
           fiscalPeriod(new Date()).year
         )
       else if (action === 'CANCELLED' || action === 'OUT_OF_SCOPE')
-        await change('status=$2,finished=now(),reason=$3,paused=NULL,extension_hours=NULL', action, note)
+        await change('status=$2,finished=now(),reason=$3,paused=NULL,extension_hours=NULL,extension_reason=NULL', action, note)
       else if (action === 'ACCEPTED') await change('status=$2,accepted=now()', action)
       else await change('status=$2,finished=NULL,finish_fiscal=NULL,resolution=NULL,acknowledged=NULL', action)
     } else {
@@ -247,15 +250,13 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
         await change('paused=now()')
       } else if (action === 'resume') {
         check(r.paused, 'ยังไม่ได้หยุดนับเวลา')
-        await change(
-          'deadline=CASE WHEN deadline>=paused THEN work_deadline(now(),business_hours_between(paused,deadline)) ELSE now()-(paused-deadline) END,paused=NULL'
-        )
+        await change(`deadline=${deadlineAfterPause},paused=NULL`)
       } else if (action === 'extend') {
         check(!r.extension_hours && note, 'กรุณาระบุเหตุผล หรือรออนุมัติรายการเดิม')
         await change('extension_hours=$2,extension_reason=$3', numberField(form, 'hours', 1, 500), note)
       } else if (action === 'approve') {
         check(allowed(p, 'extensions') && r.extension_hours, 'ไม่มีสิทธิ์หรือไม่พบคำขอขยายเวลา')
-        await change('deadline=work_deadline(deadline,extension_hours),extension_hours=NULL')
+        await change('deadline=work_deadline(deadline,extension_hours),extension_hours=NULL,extension_reason=NULL')
       } else if (action === 'link') {
         const other = required(form, 'related', 80)
 

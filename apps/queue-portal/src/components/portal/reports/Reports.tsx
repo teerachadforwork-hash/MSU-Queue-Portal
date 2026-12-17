@@ -7,7 +7,6 @@ import { numberText, percent, reportLink } from '@/domain/report'
 import type { Filters } from '@/domain/report'
 import { buildReportCharts } from '@/domain/report-charts'
 import { loadReport } from '@/server/reports'
-import ModeDropdown from '@/components/layout/shared/ModeDropdown'
 import { Header, Feedback } from '../Common'
 import ReportFilters, { choicesForReport } from './ReportFilters'
 import ReportChart from './ReportChart'
@@ -172,9 +171,7 @@ export default async function Reports({ person, query }: { person: Person; query
   
 return (
     <div className={styles.report + ' flow'}>
-      <Header title='สถิติและรายงาน' section='พื้นที่เจ้าหน้าที่'>
-        <ModeDropdown />
-      </Header>
+      <Header title='สถิติและรายงาน' section='พื้นที่เจ้าหน้าที่' />
       <Feedback params={query} />
       <ReportFilters params={params} choices={options} presets={presets} total={data.total} />
       <Stack spacing={3} component='section'>

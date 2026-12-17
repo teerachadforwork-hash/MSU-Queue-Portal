@@ -5,6 +5,7 @@ import { Button, IconButton, MenuItem, Select, Tooltip } from '@mui/material'
 
 import { usePortal } from '@/components/portal/ShellContext'
 import ModeDropdown from '@components/layout/shared/ModeDropdown'
+import Link from '@components/Link'
 import NavToggle from './NavToggle'
 
 export default function NavbarContent() {
@@ -26,6 +27,7 @@ export default function NavbarContent() {
         <ModeDropdown />
         {p.role === 'ADMIN' && (
           <Select
+            className='workspace-switch'
             value={workspace}
             size='small'
             inputProps={{ 'aria-label': 'เลือกพื้นที่ใช้งาน' }}
@@ -36,8 +38,16 @@ export default function NavbarContent() {
             <MenuItem value='staff'>พื้นที่เจ้าหน้าที่</MenuItem>
           </Select>
         )}
-        <Button className='profile-link' href='/profile' color='inherit' aria-label={'ข้อมูลส่วนตัวของ ' + p.name}>
-          <i className='ri-account-circle-line' />
+        <Button
+          component={Link}
+          className='profile-link'
+          href='/profile'
+          color='inherit'
+          aria-label={'ข้อมูลส่วนตัวของ ' + p.name}
+        >
+          <span aria-hidden='true' className='user-avatar'>
+            {p.name.trim().charAt(0)}
+          </span>
           <span className='user-name'>{p.name}</span>
         </Button>
         <form action='/api/portal/logout' method='post'>

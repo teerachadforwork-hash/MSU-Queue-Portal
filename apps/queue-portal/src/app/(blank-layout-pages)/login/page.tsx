@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Alert } from '@mui/material'
 
 import Logo from '@/components/layout/shared/Logo'
+import ModeDropdown from '@/components/layout/shared/ModeDropdown'
 import DemoLoginForm from '@/components/portal/DemoLoginForm'
 import { Feedback } from '@/components/portal/Common'
 import { current, mockEnabled } from '@/server/auth'
@@ -21,34 +22,36 @@ export default async function Login({ searchParams }: { searchParams: Promise<Se
 
   return (
     <main className='login-page'>
-      <section className='login-brand' aria-labelledby='portal-title'>
+      <div className='login-identity'>
         <Logo />
+        <span>Queue</span>
+      </div>
+      <div className='login-mode'>
+        <ModeDropdown />
+      </div>
+      <section className='login-brand' aria-labelledby='portal-title'>
         <div className='login-brand-copy'>
-          <h1 id='portal-title'>
-            ศูนย์บริการคำร้อง
-            <br />
-            ระบบสารสนเทศ
-          </h1>
+          <h1 id='portal-title'>ศูนย์บริการคำร้องระบบสารสนเทศ</h1>
           <p>กองแผนงาน มหาวิทยาลัยมหาสารคาม</p>
         </div>
-        <Image
-          className='login-illustration'
-          src='/images/illustrations/portal-welcome.png'
-          alt=''
-          width={656}
-          height={400}
-          sizes='(max-width: 760px) 1px, 36vw'
-        />
+        <div className='login-scene' aria-hidden='true'>
+          <Image
+            className='login-illustration'
+            src='/images/illustrations/characters/msuGradution.jpg'
+            alt=''
+            width={718}
+            height={1256}
+            sizes='(max-width: 800px) 1px, 32vw'
+            priority
+          />
+        </div>
       </section>
       <section className='login-form' aria-labelledby='login-title'>
         <div className='login-panel flow'>
           <div className='login-heading'>
-            <span className='icon-tile'>
-              <i aria-hidden='true' className='ri-lock-2-line' />
-            </span>
             <h2 id='login-title'>เข้าสู่ระบบ</h2>
             <p className='subtle'>
-              {mock ? 'กรอกรหัสพนักงานและรหัสผ่าน หรือเลือกบัญชีทดลองด้านล่าง' : 'บริการยืนยันตัวตนของมหาวิทยาลัย'}
+              {mock ? 'ใช้รหัสพนักงานและรหัสผ่านเพื่อจัดการคำร้องของคุณ' : 'บริการยืนยันตัวตนของมหาวิทยาลัย'}
             </p>
           </div>
           <Feedback params={q} />

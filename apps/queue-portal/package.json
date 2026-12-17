@@ -16,7 +16,7 @@
     "clear": "rm -rf node_modules .next",
     "db:dev": "node scripts/local-db.mjs",
     "test": "tsx --test tests/domain.test.ts tests/auth.test.ts",
-    "test:db": "node --env-file=.env.local --import tsx --test tests/database.test.ts tests/reports.test.ts",
+    "test:db": "node scripts/local-db.mjs --test",
     "typecheck": "tsc --noEmit",
     "worker": "node --env-file-if-exists=.env.local scripts/worker.mjs",
     "test:browser": "node tests/browser.mjs"

@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
 import ExcelJS from 'exceljs'
@@ -101,7 +100,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
     headers['Content-Type'] = 'text/csv; charset=utf-8'
   } else if (format === 'print') {
     body =
-      '<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานคำร้อง</title><style>body{font:15px Tahoma,sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}thead{display:table-header-group}@page{size:A4 landscape}@media print{button{display:none}}</style><button onclick="window.print()">พิมพ์รายงาน</button>' +
+      '<!doctype html><html lang="th"><meta charset="utf-8"><title>รายงานคำร้อง</title><style>' +
+      '@font-face{font-family:Mornamchi;src:url(/fonts/Mornamchi-Regular.woff2)}' +
+      '@font-face{font-family:Mornamchi;src:url(/fonts/Mornamchi-Bold.woff2);font-weight:700}' +
+      'body{font:15px Mornamchi,Tahoma,sans-serif}button{font:inherit}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}thead{display:table-header-group}@page{size:A4 landscape}@media print{button{display:none}}</style><button onclick="window.print()">พิมพ์รายงาน</button>' +
       metadata.map(s => '<p>' + escape(s) + '</p>').join('') +
       '<table><thead><tr>' +
       columns.map(s => '<th>' + escape(s) + '</th>').join('') +
@@ -112,10 +114,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
     delete headers['Content-Disposition']
   } else {
     const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: 'MSU Queue Report' } })
-    const reqFromApp = createRequire(resolve(process.cwd(), 'package.json'))
-
-    for (const subset of ['thai', 'latin'])
-      doc.registerFont(subset, reqFromApp.resolve('@fontsource/sarabun/files/sarabun-' + subset + '-400-normal.woff'))
+    doc.registerFont('heading', resolve(process.cwd(), 'public/fonts/Mornamchi-Bold.woff2'))
+    doc.registerFont('body', resolve(process.cwd(), 'public/fonts/Mornamchi-Regular.woff2'))
     const data: Buffer[] = []
 
     const finished = new Promise<Buffer>((done, fail) => {
@@ -124,22 +124,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
       doc.on('error', fail)
     })
 
-    function line(s: string) {
-      const parts = s.match(/[\u0E00-\u0E7F]+|[^\u0E00-\u0E7F]+/g) ?? [' ']
-
-      parts.forEach((part, i) =>
-        doc.font(/[\u0E00-\u0E7F]/.test(part) ? 'thai' : 'latin').text(part, { continued: i < parts.length - 1 })
-      )
-    }
-
-    doc.fillColor('#17365D').fontSize(15)
-    metadata.forEach(line)
+    doc.font('heading').fillColor('#5532C1').fontSize(15)
+    metadata.forEach(line => doc.text(line))
     doc.moveDown()
-    doc.fillColor('#253649').fontSize(11)
+    doc.font('body').fillColor('#302D42').fontSize(11)
 
     for (const row of records) {
       if (doc.y > 680) doc.addPage()
-      row.forEach((s, i) => line(columns[i] + ' · ' + s))
+      row.forEach((s, i) => doc.text(columns[i] + ' · ' + s))
       doc.moveDown()
     }
 

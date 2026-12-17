@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Chip,
   FormControlLabel,
   Stack,
   Table,
@@ -22,12 +21,13 @@ import {
   Typography
 } from '@mui/material'
 
-import { priorities, statuses, thaiDate, tracking } from '@/domain/model'
+import { priorities, thaiDate, tracking } from '@/domain/model'
 import type { Ticket } from '@/domain/model'
-import { numberText, reportLink, statusColors } from '@/domain/report'
+import { numberText, reportLink } from '@/domain/report'
 import type { Filters } from '@/domain/report'
 import type { Choices } from '@/server/reports'
 import { Select } from '../Forms'
+import { StatusChip } from '../Common'
 import ClickableRequestRow from '../ClickableRequestRow'
 import FilterForm from './FilterForm'
 
@@ -117,7 +117,7 @@ export default function ReportTable({
       case 'priority':
         return priorities[r.priority]
       case 'status':
-        return <Chip size='small' variant='outlined' color={statusColors[r.status]} label={statuses[r.status]} />
+        return <StatusChip status={r.status} />
       case 'sla':
         return tracking[r.sla]
       default:

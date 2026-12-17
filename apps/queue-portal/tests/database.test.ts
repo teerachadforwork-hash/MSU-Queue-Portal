@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -62,9 +63,23 @@ return f
       [admin.id]
     )
     const staff = { ...admin, id: 'QA-STAFF' }
+    await assert.rejects(
+      manage(db, { ...staff, permissions: ['permissions'] }, 'permissions', form({ op: 'person', id: manager.id })),
+      /สิทธิ์สูงกว่า/
+    )
 
     await db.query("INSERT INTO service(id,name,group_id,active,categories) VALUES('QA-S','QA','S1',true,'{C02}')")
     await db.query("INSERT INTO assignment VALUES('QA-STAFF','QA-S',true)")
+
+    const setSla = (previousSla: string, high: string, low: string) =>
+      manage(db, manager, 'settings', form({ op: 'serviceSla', id: 'QA-S', previousSla, HIGH: high, LOW: low }))
+    const readSla = async () => (await db.query("SELECT sla_hours FROM service WHERE id='QA-S'")).rows[0].sla_hours
+
+    await setSla('{}', '4', '24')
+    await assert.rejects(setSla('{}', '12', ''), /มีการเปลี่ยนแปลง/)
+    assert.deepEqual(await readSla(), { HIGH: 4, LOW: 24 })
+    await setSla(JSON.stringify(await readSla()), '8', '')
+    assert.deepEqual(await readSla(), { HIGH: 8 })
 
     const f = form({
       key: randomUUID(),
@@ -82,7 +97,26 @@ return f
     assert.equal(await submit(db, u, f), first)
     f.set('subject', 'ระบบล่ม')
     f.set('key', randomUUID())
+    const pngBytes = new Uint8Array(108)
+
+    pngBytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    pngBytes.fill(0x41, 8)
+    f.append('files', new File([pngBytes], 'evidence.png', { type: 'image/png' }))
     const second = await submit(db, u, f)
+    const [attachment] = await rows<{ base64: string }>('SELECT base64 FROM attachment WHERE request_id=$1', [second], db)
+
+    assert.equal(attachment.base64, Buffer.from(pngBytes).toString('base64'))
+    assert.deepEqual(Buffer.from(attachment.base64, 'base64'), Buffer.from(pngBytes))
+    await db.query('ALTER TABLE attachment RENAME COLUMN base64 TO bytes')
+    await db.query("ALTER TABLE attachment ALTER COLUMN bytes TYPE bytea USING decode(bytes, 'base64')")
+    await db.query(readFileSync('db/003-attachment-base64.sql', 'utf8'))
+    const [migratedAttachment] = await rows<{ base64: string }>(
+      'SELECT base64 FROM attachment WHERE request_id=$1',
+      [second],
+      db
+    )
+
+    assert.equal(migratedAttachment.base64, attachment.base64)
     const fetchOne = async (id: string) => (await one(u, 'personal', id, db))!
 
     assert.equal((await fetchOne(first)).position, 2)
@@ -139,16 +173,32 @@ return f
     await change(manager, 'admin', await fetchOne(first), 'approve')
     await change(staff, 'admin', await fetchOne(first), 'followup', { date: '2027-01-05', note: 'ตรวจแล้ว' })
     await assert.rejects(change(staff, 'admin', await fetchOne(first), 'COMPLETED'))
+    await db.query("UPDATE request SET paused=now()-interval '10 days', deadline=now()-interval '2 days' WHERE id=$1", [first])
     await change(staff, 'admin', await fetchOne(first), 'COMPLETED', { note: 'แก้ไขสำเร็จ' })
+    const completed = await fetchOne(first)
+
+    assert.equal(completed.paused, null)
+    assert.ok(completed.finished && completed.deadline > completed.finished)
     await change(u, 'personal', await fetchOne(first), 'ack')
     await change(staff, 'admin', await fetchOne(first), 'IN_PROGRESS', { note: 'แก้ไขการปิดผิด' })
     assert.equal((await fetchOne(first)).acknowledged, null)
+    await db.query("UPDATE request SET paused=now()-interval '3 days', deadline=now()-interval '4 days' WHERE id=$1", [first])
+    await change(staff, 'admin', await fetchOne(first), 'COMPLETED', { note: 'ปิดหลังพักงานที่เกินกำหนดแล้ว' })
+    const late = await fetchOne(first)
+
+    assert.equal(late.finished!.getTime() - late.deadline.getTime(), 24 * 60 * 60 * 1000)
     f.set('key', randomUUID())
     f.set('original', second)
     const third = await submit(db, u, f)
 
+    await change(staff, 'admin', await fetchOne(third), 'extend', { note: 'รอตรวจสอบ', hours: '2' })
     await change(u, 'personal', await fetchOne(third), 'CANCELLED')
-    assert.equal((await fetchOne(third)).original, second)
+    const cancelled = await fetchOne(third)
+
+    assert.equal(cancelled.original, second)
+    assert.equal(cancelled.extension_hours, null)
+    assert.equal(cancelled.extension_reason, null)
+    await assert.rejects(change(manager, 'admin', cancelled, 'approve'))
 
     const priorFiscal = fiscalPeriod(new Date()).year - 1
 

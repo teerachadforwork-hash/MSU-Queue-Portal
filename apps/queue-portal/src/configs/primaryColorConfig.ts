@@ -9,9 +9,9 @@ export type PrimaryColorConfig = {
 const primaryColorConfig: PrimaryColorConfig[] = [
   {
     name: 'primary-1',
-    light: '#A379FF',
-    main: '#17365D',
-    dark: '#7E4EE6'
+    light: '#9478F9',
+    main: '#6744D8',
+    dark: '#5532C1'
   },
   {
     name: 'primary-2',

@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation'
 
 import { Alert, Button, TextField } from '@mui/material'
 
+import Link from '@/components/Link'
 import { requireUser } from '@/server/auth'
 import { events, one, scope } from '@/server/query'
 import type { Params, View } from '@/server/query'
@@ -108,7 +109,7 @@ export default async function Detail({ id, view, params }: { id: string; view: V
         title={r.subject}
         section={(admin ? 'งานเจ้าหน้าที่ / รายละเอียดคำร้อง' : 'พื้นที่ส่วนบุคคล / รายละเอียดคำร้อง') + ' · ' + id}
       >
-        <Button href={admin ? '/admin/requests' : '/requests'} variant='contained' color='primary'>
+        <Button component={Link} href={admin ? '/admin/requests' : '/requests'} variant='contained' color='primary'>
           กลับรายการ
         </Button>
       </Header>
@@ -175,7 +176,7 @@ export default async function Detail({ id, view, params }: { id: string; view: V
               การติดตาม: tracking[r.follow],
               วันติดตาม: r.follow_date,
               ผลติดตาม: r.follow_result,
-              คำขอขยายเวลา: r.extension_hours ? r.extension_hours + ' ชม. · ' + r.extension_reason : '—'
+              คำขอขยายเวลา: active && r.extension_hours ? r.extension_hours + ' ชม. · ' + r.extension_reason : '—'
             }}
           />
         </Panel>
@@ -245,7 +246,7 @@ export default async function Detail({ id, view, params }: { id: string; view: V
           </div>
         </Panel>
       )}
-      {admin && !!r.extension_hours && allowed(p, 'extensions') && (
+      {admin && active && !!r.extension_hours && allowed(p, 'extensions') && (
         <Panel title='พิจารณาการขยายเวลา'>{action('approve', 'อนุมัติขยายเวลา')}</Panel>
       )}
       {admin && (
@@ -253,16 +254,16 @@ export default async function Detail({ id, view, params }: { id: string; view: V
           <div className='flow'>
             <div>รายการเชื่อมโยง · {related.length}</div>
             {related.map(x => (
-              <a className='text-link' key={x.id} href={'/admin/requests/' + x.id}>
+              <Link className='text-link' key={x.id} href={'/admin/requests/' + x.id}>
                 {x.id} · {x.subject}
-              </a>
+              </Link>
             ))}
             <strong>รายการที่อาจซ้ำ</strong>
             {similar.length ? (
               similar.map(x => (
-                <a className='text-link' key={x.id} href={'/admin/requests/' + x.id}>
+                <Link className='text-link' key={x.id} href={'/admin/requests/' + x.id}>
                   {x.id} · {x.subject}
-                </a>
+                </Link>
               ))
             ) : (
               <p>ไม่พบรายการที่อาจซ้ำ</p>

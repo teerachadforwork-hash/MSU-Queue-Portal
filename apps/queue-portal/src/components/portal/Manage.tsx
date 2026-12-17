@@ -13,6 +13,7 @@ import type { Params } from '@/server/query'
 import { Denied, Feedback, Header, Panel, options, Submit, Meta } from './Common'
 import { Select, PostForm } from './Forms'
 import { StaffForm } from './StaffForm'
+import ServiceSlaFields from './ServiceSlaFields'
 import MasterData from './MasterData'
 
 function Checks({
@@ -233,14 +234,23 @@ return (
               </div>
               <form method='get' action={path} className='actions'>
                 {roleFilter && <input type='hidden' name='role' value={roleFilter} />}
-                <Input id='staff-search-q' key={q.q ?? ''} name='q' label='ค้นหารหัสพนักงาน ชื่อ หรืออีเมล' value={q.q} />
+                <Input
+                  id='staff-search-q'
+                  key={q.q ?? ''}
+                  name='q'
+                  label='ค้นหารหัส ชื่อ อีเมล หน่วยงาน หรือคณะ'
+                  value={q.q}
+                />
                 <Button type='submit' variant='outlined' startIcon={<i className='ri-search-line' />}>
                   ค้นหา
                 </Button>
                 {(q.q || roleFilter) && <Button href={path}>ล้างตัวกรอง</Button>}
               </form>
+              <p className='subtle' role='status' aria-live='polite'>
+                แสดง {matches.length.toLocaleString('th-TH')} จาก {people.length.toLocaleString('th-TH')} ราย
+              </p>
               <div className='table-scroll'>
-                <table className='manage-table'>
+                <table className='manage-table staff-table'>
                   <thead>
                     <tr>
                       <th>บุคลากร</th>
@@ -259,7 +269,7 @@ return (
 
                       return (
                         <tr key={x.id}>
-                          <td>
+                          <td data-label='บุคลากร'>
                             <a className='text-link' href={staffUrl({ id: x.id })}>
                               {x.name} · {x.id}
                             </a>
@@ -267,7 +277,7 @@ return (
                               {x.department_name} · {x.faculty_name}
                             </div>
                           </td>
-                          <td>
+                          <td data-label='บทบาท'>
                             <Chip
                               size='small'
                               variant='outlined'
@@ -275,7 +285,7 @@ return (
                               label={x.role === 'ADMIN' ? 'เจ้าหน้าที่กองแผนงาน' : 'บุคลากรทั่วไป'}
                             />
                           </td>
-                          <td>
+                          <td data-label='ภาระงานที่รับผิดชอบ'>
                             {x.role === 'ADMIN' ? (
                               personJobs.length ? (
                                 <div className='flow' style={{ gap: 6 }}>
@@ -312,8 +322,8 @@ return (
                               <span className='subtle'>— (ไม่ใช่เจ้าหน้าที่)</span>
                             )}
                           </td>
-                          <td>{x.role === 'ADMIN' ? x.work + ' งาน' : '—'}</td>
-                          <td>
+                          <td data-label='งานคงค้าง'>{x.role === 'ADMIN' ? x.work + ' งาน' : '—'}</td>
+                          <td data-label='สถานะบัญชี'>
                             {!x.active ? (
                               <Chip size='small' variant='outlined' color='error' label='ระงับการใช้งาน' />
                             ) : x.role === 'ADMIN' && !x.available ? (
@@ -327,7 +337,7 @@ return (
                               />
                             )}
                           </td>
-                          <td>
+                          <td data-label='จัดการ'>
                             <div className='table-actions'>
                               <Button
                                 size='small'
@@ -428,7 +438,9 @@ return (
           </Panel>
           {selected && (
             <Panel title={selected.name}>
-              {form(
+              {selected.role !== 'ADMIN' || selected.id === p.id || !selected.permissions.every(perm => p.permissions.includes(perm)) ? (
+                <Alert severity='info'>แก้ไขสิทธิ์ได้เฉพาะเจ้าหน้าที่คนอื่นที่มีสิทธิ์อยู่ภายในขอบเขตของคุณ</Alert>
+              ) : form(
                 'person',
                 selected.id,
                 <Checks
@@ -587,14 +599,7 @@ return (
             {form(
               'serviceSla',
               '',
-              <>
-                <Select required name='id' label='ระบบ' options={services} />
-                <div className='form-grid'>
-                  {Object.entries(priorities).map(([k, v]) => (
-                    <Input key={k} name={k} label={'ชม. ระดับ' + v + ' (ว่าง = ใช้ค่ากลาง)'} type='number' />
-                  ))}
-                </div>
-              </>
+              <ServiceSlaFields services={services.map(({ id, name, sla_hours }) => ({ id, name, sla_hours }))} defaults={rule.sla_hours} />
             )}
           </Panel>
           <Panel title='นโยบายการเก็บรักษาและสำรองข้อมูล'>

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { classify, fiscalPeriod, transitions } from '../src/domain/model'
+import { classifyPriority, fiscalPeriod, transitions } from '../src/domain/model'
 import { navigation, visibleNavigation } from '../src/configs/portalNavigation'
 import type { Person } from '../src/domain/model'
 
@@ -18,17 +18,10 @@ for (const [iso, year, quarter] of [
     assert.equal(period.year, year)
     assert.equal(period.quarter, quarter)
   })
-test('development inference falls back on provider failure', async () => {
-  assert.equal(
-    await classify('ระบบล่ม', 'ทุกคน', {
-      classify: async () => {
-        throw Error()
-      }
-    }),
-    'HIGH'
-  )
-  assert.equal(await classify('ข้อมูลผิดพลาด', ''), 'MEDIUM')
-  assert.equal(await classify('ขอคำแนะนำ', ''), 'LOW')
+test('priority is classified by local rules', () => {
+  assert.equal(classifyPriority('ระบบล่ม', 'ทุกคนใช้งานไม่ได้'), 'HIGH')
+  assert.equal(classifyPriority('ข้อมูลผิดพลาด', ''), 'MEDIUM')
+  assert.equal(classifyPriority('ขอคำแนะนำ', ''), 'LOW')
 })
 test('terminal states and admin correction', () => {
   assert.deepEqual(transitions.COMPLETED, ['IN_PROGRESS'])
@@ -56,7 +49,8 @@ test('staff and personal navigation stay separated by workspace', () => {
   const personalWorkspace = visibleNavigation(staffGroups, staff.role, '/home')
   const personWorkspace = visibleNavigation(personalGroups, person.role, '/admin')
 
-  assert.deepEqual(staffWorkspace.map(group => group.name), ['งานคำร้อง', 'รายงานและประวัติ', 'คลังข้อมูลมหาวิทยาลัย'])
+  assert.deepEqual(staffWorkspace.map(group => group.name), ['งานคำร้อง', 'รายงานและประวัติ'])
+  assert.ok(!staffWorkspace.flatMap(group => group.items).some(([href]) => ['/admin/departments', '/admin/proposals', '/admin/warehouse'].includes(href)))
   assert.ok(staffWorkspace.flatMap(group => group.items).every(([href]) => href.startsWith('/admin')))
   assert.deepEqual(personalWorkspace.map(group => group.name), ['พื้นที่ส่วนบุคคล'])
   assert.ok(personalWorkspace.flatMap(group => group.items).every(([href]) => !href.startsWith('/admin')))

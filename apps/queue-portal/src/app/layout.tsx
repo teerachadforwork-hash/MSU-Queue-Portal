@@ -25,15 +25,15 @@ export const metadata = {
 const RootLayout = async (props: ChildrenType) => {
   const { children } = props
 
-  // Type guard to ensure lang is a valid Locale
-
-  // Vars
-
   const systemMode = await getSystemMode()
   const direction = 'ltr'
 
   return (
     <html id='__next' lang='th' dir={direction} suppressHydrationWarning>
+      <head>
+        <link rel='preload' href='/fonts/Mornamchi-Regular.woff2' as='font' type='font/woff2' crossOrigin='anonymous' />
+        <link rel='preload' href='/fonts/Mornamchi-Bold.woff2' as='font' type='font/woff2' crossOrigin='anonymous' />
+      </head>
       <body className='flex is-full min-bs-full flex-auto flex-col'>
         <InitColorSchemeScript attribute='data' defaultMode={systemMode} />
         {children}

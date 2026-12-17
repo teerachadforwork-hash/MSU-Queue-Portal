@@ -1,7 +1,7 @@
 'use client'
 
 // React Imports
-import { forwardRef, useEffect, useState } from 'react'
+import { forwardRef } from 'react'
 import type { AnchorHTMLAttributes, ForwardRefRenderFunction, ReactElement, ReactNode } from 'react'
 
 // Next Imports
@@ -69,11 +69,10 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
     ...rest
   } = props
 
-  // States
-  const [active, setActive] = useState(false)
-
   // Hooks
   const pathname = usePathname()
+  const href = rest.href || (component && typeof component !== 'string' && component.props.href)
+  const active = Boolean(href && (exactMatch ? pathname === href : activeUrl && pathname.includes(activeUrl)))
   const { menuItemStyles, renderExpandedMenuItemIcon, textTruncate } = useVerticalMenu()
 
   const { isCollapsed, isHovered, isPopoutWhenCollapsed, toggleVerticalNav, isToggled, isBreakpointReached } =
@@ -103,21 +102,6 @@ const MenuItem: ForwardRefRenderFunction<HTMLLIElement, MenuItemProps> = (props,
       toggleVerticalNav()
     }
   }
-
-  // Change active state when the url changes
-  useEffect(() => {
-    const href = rest.href || (component && typeof component !== 'string' && component.props.href)
-
-    if (href) {
-      // Check if the current url matches any of the children urls
-      if (exactMatch ? pathname === href : activeUrl && pathname.includes(activeUrl)) {
-        setActive(true)
-      } else {
-        setActive(false)
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname])
 
   // Call the onActiveChange callback when the active state changes.
   useUpdateEffect(() => {

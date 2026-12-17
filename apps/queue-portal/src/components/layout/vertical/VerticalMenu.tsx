@@ -21,17 +21,26 @@ export default function VerticalMenu({
 
   const visibleGroups = visibleNavigation(groups, role, pathname)
 
-  
-return (
+  return (
     <div className='bs-full overflow-y-auto overflow-x-hidden' onScroll={e => scrollMenu(e, false)}>
       <Menu menuItemStyles={menuItemStyles(nav, theme)} menuSectionStyles={menuSectionStyles(nav, theme)}>
         {visibleGroups.map(group => (
           <MenuSection key={group.name} label={group.name}>
-            {group.items.map(([href, label, icon]) => (
-              <MenuItem key={href} href={href} exactMatch icon={<i className={'ri-' + icon + '-line'} />}>
-                {label}
-              </MenuItem>
-            ))}
+            {group.items.map(([href, label, icon]) => {
+              const isDetail =
+                href.endsWith('/requests') && pathname.startsWith(href + '/') && pathname !== '/requests/new'
+
+              return (
+                <MenuItem
+                  key={href}
+                  href={href}
+                  {...(isDetail ? { exactMatch: false, activeUrl: href } : { exactMatch: true })}
+                  icon={<i aria-hidden='true' className={'ri-' + icon + '-line'} />}
+                >
+                  {label}
+                </MenuItem>
+              )
+            })}
           </MenuSection>
         ))}
       </Menu>

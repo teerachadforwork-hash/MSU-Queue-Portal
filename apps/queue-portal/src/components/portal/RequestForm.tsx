@@ -1,5 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+
+import Link from 'next/link'
 
 import { TextField, Button, Alert } from '@mui/material'
 
@@ -38,6 +40,8 @@ export function RequestForm({
   const [service, setService] = useState(services.find(s => s.id === initial?.service_id)?.id ?? '')
   const [subject, setSubject] = useState(initial?.subject ?? '')
   const [fileError, setFileError] = useState('')
+  const [fileNames, setFileNames] = useState<string[]>([])
+  const fileInput = useRef<HTMLInputElement>(null)
 
   const edits = initial?.edit
   const selected = services.find(s => s.id === service)
@@ -63,6 +67,7 @@ export function RequestForm({
 
     input.setCustomValidity(message)
     setFileError(message)
+    setFileNames(files.map(file => file.name))
   }
 
   if (!services.length && !edits) {
@@ -176,32 +181,52 @@ export function RequestForm({
           </div>
         )}
         {fileSlots > 0 ? (
-          <TextField
-            id='request-files'
-            name='files'
-            type='file'
-            label='เลือกไฟล์แนบ'
-            error={!!fileError}
-            helperText={
-              fileError ||
-              'เลือกได้' +
-                (attachmentNames.length ? 'อีก' : '') +
-                'ไม่เกิน ' +
-                fileSlots +
-                ' ไฟล์ ไฟล์ละไม่เกิน ' +
-                policy.file_mb +
-                ' MB · ' +
-                extensions.join(', ')
-            }
-            slotProps={{
-              inputLabel: { shrink: true },
-              htmlInput: {
-                multiple: true,
-                accept: extensions.map(t => '.' + t).join(','),
-                onChange: (event: React.ChangeEvent<HTMLInputElement>) => checkFiles(event.currentTarget)
-              }
-            }}
-          />
+          <div className='attachment-picker'>
+            <label className='attachment-drop'>
+              <input
+                ref={fileInput}
+                id='request-files'
+                type='file'
+                name='files'
+                multiple
+                aria-label='เลือกไฟล์แนบ'
+                aria-describedby='attachment-help'
+                aria-invalid={!!fileError}
+                accept={extensions.map(t => '.' + t).join(',')}
+                onChange={event => checkFiles(event.currentTarget)}
+              />
+              <i className='ri-upload-cloud-2-line' aria-hidden='true' />
+              <span>
+                <strong>เลือกไฟล์แนบ</strong>
+                <span className='subtle' id='attachment-help'>
+                  {extensions.join(', ').toUpperCase()} · สูงสุด {fileSlots} ไฟล์ ไฟล์ละไม่เกิน {policy.file_mb} MB
+                </span>
+              </span>
+            </label>
+            {fileError && <Alert severity='error'>{fileError}</Alert>}
+            {!!fileNames.length && (
+              <div className='caption-row'>
+                <ul className='request-files-list' aria-live='polite'>
+                  {fileNames.map((name, index) => (
+                    <li key={index}>{name}</li>
+                  ))}
+                </ul>
+                <Button
+                  type='button'
+                  size='small'
+                  onClick={() => {
+                    if (fileInput.current) {
+                      fileInput.current.value = ''
+                      checkFiles(fileInput.current)
+                      fileInput.current.focus()
+                    }
+                  }}
+                >
+                  ล้างไฟล์ที่เลือก
+                </Button>
+              </div>
+            )}
+          </div>
         ) : (
           <p className='subtle'>แนบครบ 3 ไฟล์แล้ว</p>
         )}
@@ -210,7 +235,7 @@ export function RequestForm({
         <Button variant='contained' type='submit' disabled={!availableCategories.length}>
           {edits ? 'บันทึกการแก้ไข' : 'ส่งคำร้อง'}
         </Button>
-        <Button href={initial ? '/requests/' + initial.id : '/requests'}>
+        <Button component={Link} href={initial ? '/requests/' + initial.id : '/requests'}>
           {initial ? 'กลับไปดูคำร้องเดิม' : 'กลับรายการคำร้อง'}
         </Button>
       </div>

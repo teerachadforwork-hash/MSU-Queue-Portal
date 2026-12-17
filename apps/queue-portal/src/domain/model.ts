@@ -165,29 +165,11 @@ export function thaiDate(date: Date | string | null, withTime = false) {
     : '—'
 }
 
-export interface PriorityClassifier {
-  classify(subject: string, description: string): Promise<Priority>
-}
-export const fallback: PriorityClassifier = {
-  async classify(subject, description) {
-    const text = (subject + ' ' + description).normalize('NFC').replace(/\s+/g, ' ')
+export function classifyPriority(subject: string, description: string): Priority {
+  const text = (subject + ' ' + description).normalize('NFC').replace(/\s+/g, ' ')
 
-    if (/ทุกคน|ทั้งระบบ|ระบบล่ม|หยุดชะงัก|ใช้งานไม่ได้ทั้งหมด/.test(text)) return 'HIGH'
-    if (/ผิดพลาด|บันทึกไม่ได้|ไม่สามารถ|เปิดไม่ได้|เข้าไม่ได้/.test(text)) return 'MEDIUM'
-    
-return 'LOW'
-  }
-}
+  if (/ทุกคน|ทั้งระบบ|ระบบล่ม|หยุดชะงัก|ใช้งานไม่ได้ทั้งหมด/.test(text)) return 'HIGH'
+  if (/ผิดพลาด|บันทึกไม่ได้|ไม่สามารถ|เปิดไม่ได้|เข้าไม่ได้/.test(text)) return 'MEDIUM'
 
-export async function classify(subject: string, description: string, model: PriorityClassifier = fallback) {
-  try {
-    const priority = await model.classify(subject, description)
-
-    if (Object.hasOwn(priorities, priority)) return priority
-  } catch {
-    /* Apply the development fallback when inference is unavailable. */
-  }
-
-  
-return fallback.classify(subject, description)
+  return 'LOW'
 }

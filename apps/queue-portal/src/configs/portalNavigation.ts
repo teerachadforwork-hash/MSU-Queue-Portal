@@ -62,14 +62,6 @@ export function navigation(p: Person) {
           ['/admin/reports', 'สถิติและรายงาน', 'bar-chart-2'],
           ['/admin/history', 'ประวัติคำร้อง', 'history']
         ]
-      },
-      {
-        name: 'คลังข้อมูลมหาวิทยาลัย',
-        items: [
-          ['/admin/proposals', 'คลังข้อเสนอโครงการ', 'file-search'],
-          ['/admin/departments', 'ค้นหาหน่วยงาน', 'building-4'],
-          ['/admin/warehouse', 'ตรวจสอบการเชื่อมต่อ', 'database-2']
-        ]
       }
     )
 

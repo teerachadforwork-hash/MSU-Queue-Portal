@@ -45,9 +45,9 @@ export function Denied() {
   )
 }
 
-export function Panel({ title, children }: { title: string; children: ReactNode }) {
+export function Panel({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <Card className='panel'>
+    <Card id={id} className='panel'>
       <h2 className='section-title'>{title}</h2>
       {children}
     </Card>
@@ -83,7 +83,19 @@ export function Profile({ p }: { p: Person }) {
 }
 
 export function StatusChip({ status }: { status: Status }) {
-  return <Chip size='small' variant='outlined' label={statuses[status]} color={statusColors[status]} />
+  const color = status === 'CANCELLED' ? 'secondary' : statusColors[status]
+
+  return (
+    <Chip
+      size='small'
+      className='status-chip'
+      label={statuses[status]}
+      sx={{
+        '--status-color': `var(--mui-palette-${color}-main)`,
+        '--status-tint': `var(--mui-palette-${color}-lightOpacity)`
+      }}
+    />
+  )
 }
 
 export function RequestTable({ items, view }: { items: Ticket[]; view: View }) {

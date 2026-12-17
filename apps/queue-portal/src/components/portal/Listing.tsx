@@ -1,8 +1,10 @@
 import { notFound } from 'next/navigation'
+import Form from 'next/form'
 
 import { Accordion, AccordionSummary, AccordionDetails, Button, Card, Chip, TextField } from '@mui/material'
 
 import { requireUser } from '@/server/auth'
+import Link from '@/components/Link'
 import { facets, fields, personalFields, ticketList, adminAreas } from '@/server/query'
 import type { View, Params } from '@/server/query'
 import { priorities, statuses, tracking } from '@/domain/model'
@@ -108,14 +110,19 @@ export default async function Listing({ view, area, params: q }: { view: View; a
         section={admin ? 'พื้นที่เจ้าหน้าที่' : 'พื้นที่ส่วนบุคคล'}
       >
         {!admin && (
-          <Button href='/requests/new' variant='contained'>
+          <Button
+            component={Link}
+            href='/requests/new'
+            variant='contained'
+            startIcon={<i aria-hidden='true' className='ri-add-line' />}
+          >
             ส่งคำร้องใหม่
           </Button>
         )}
       </Header>
       <Feedback params={q} />
       <Panel title='ค้นหาและกรองคำร้อง'>
-        <form method='get' action={path} className='flow'>
+        <Form key={query.toString()} action={path} className='flow listing-filters' scroll={false}>
           <div className='filter-grid'>{primary.map(filter)}</div>
           <Accordion defaultExpanded={advancedActive} disableGutters>
             <AccordionSummary
@@ -148,15 +155,34 @@ export default async function Listing({ view, area, params: q }: { view: View; a
             <Button type='submit' variant='contained' startIcon={<i className='ri-search-line' />}>
               ค้นหา
             </Button>
-            {(admin || active.length > 0 || advancedActive) && <Button href={path}>ล้างตัวกรอง</Button>}
+            {(admin || active.length > 0 || advancedActive) && (
+              <Button component={Link} href={path} scroll={false}>
+                ล้างตัวกรอง
+              </Button>
+            )}
           </div>
-        </form>
+        </Form>
       </Panel>
       {active.length > 0 && (
         <div className='tag-row'>
-          {active.map(k => (
-            <Chip key={k} label={fields[k][0] + ' · ' + (values[k]?.find(v => v.id === q[k])?.name ?? q[k])} />
-          ))}
+          {active.map(k => {
+            const remaining = new URLSearchParams(query)
+
+            remaining.delete(k)
+            const label = fields[k][0] + ' · ' + (values[k]?.find(v => v.id === q[k])?.name ?? q[k])
+
+            return (
+              <Chip
+                key={k}
+                component={Link}
+                clickable
+                scroll={false}
+                href={path + (remaining.size ? '?' + remaining : '')}
+                aria-label={'ยกเลิกตัวกรอง ' + label}
+                label={label + ' ×'}
+              />
+            )
+          })}
         </div>
       )}
       {admin && (
@@ -165,9 +191,9 @@ export default async function Listing({ view, area, params: q }: { view: View; a
             <summary>ชุดตัวกรองที่บันทึก</summary>
             <div className='flow'>
               {presets.map(s => (
-                <a className='text-link' key={s.name} href={path + '?' + s.filters}>
+                <Link className='text-link' key={s.name} href={path + '?' + s.filters}>
                   {s.name}
-                </a>
+                </Link>
               ))}
               <PostForm className='actions' action='preset' back={path} hidden={{ area, filters: query.toString() }}>
                 <TextField required name='name' size='small' label='ชื่อชุดตัวกรอง' />
@@ -177,7 +203,10 @@ export default async function Listing({ view, area, params: q }: { view: View; a
           </details>
         </Card>
       )}
-      <Panel title={(!admin && !active.length ? 'คำร้องของฉัน' : 'ผลการค้นหา') + ' · ' + list.total + ' คำร้อง'}>
+      <Panel
+        id='request-results'
+        title={(!admin && !active.length ? 'คำร้องของฉัน' : 'ผลการค้นหา') + ' · ' + list.total + ' คำร้อง'}
+      >
         <div className='flow'>
           {admin && (
             <div className='actions'>
@@ -202,9 +231,13 @@ export default async function Listing({ view, area, params: q }: { view: View; a
               <i aria-hidden='true' className={active.length ? 'ri-search-line' : 'ri-inbox-line'} />
               <strong>{active.length ? 'ไม่พบคำร้องที่ตรงกับเงื่อนไข' : 'คุณยังไม่มีคำร้อง'}</strong>
               {active.length ? (
-                <Button href={path}>แสดงคำร้องทั้งหมดของฉัน</Button>
+                <Button component={Link} href={path}>
+                  แสดงคำร้องทั้งหมดของฉัน
+                </Button>
               ) : (
-                <Button href='/requests/new'>ส่งคำร้องแรก</Button>
+                <Button component={Link} href='/requests/new'>
+                  ส่งคำร้องแรก
+                </Button>
               )}
             </div>
           )}
@@ -214,9 +247,18 @@ export default async function Listing({ view, area, params: q }: { view: View; a
                 หน้า {list.page} จาก {Math.max(1, Math.ceil(list.total / list.size))}
               </span>
               <div className='actions'>
-                {list.page > 1 && <Button href={path + '?' + query + '&page=' + (list.page - 1)}>ก่อนหน้า</Button>}
+                {list.page > 1 && (
+                  <Button component={Link} href={path + '?' + query + '&page=' + (list.page - 1) + '#request-results'}>
+                    ก่อนหน้า
+                  </Button>
+                )}
                 {list.page * list.size < list.total && (
-                  <Button href={path + '?' + query + '&page=' + (list.page + 1)} variant='contained' color='primary'>
+                  <Button
+                    component={Link}
+                    href={path + '?' + query + '&page=' + (list.page + 1) + '#request-results'}
+                    variant='contained'
+                    color='primary'
+                  >
                     ถัดไป
                   </Button>
                 )}
