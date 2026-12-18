@@ -81,7 +81,7 @@ await client.connect()
 
 try {
   await client.query('BEGIN')
-  for (const file of ['001-portal.sql', '002-operations.sql', '003-attachment-base64.sql', 'dev-seed.sql'])
+  for (const file of ['001-portal.sql', '002-operations.sql', '004-attachment-bytes.sql', 'dev-seed.sql'])
     await client.query(readFileSync(join('db', file), 'utf8'))
   await client.query('COMMIT')
   console.log((testing ? 'Test' : 'Development') + ' PostgreSQL ready on localhost:' + port)
@@ -90,7 +90,7 @@ try {
 }
 
 if (testing) {
-  const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', 'tests/database.test.ts', 'tests/reports.test.ts'], {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', '--test', 'tests/database.test.ts', 'tests/reports.test.ts', 'tests/email-outbox.test.mjs'], {
     env: { ...process.env, DATABASE_URL: url.toString() },
     stdio: 'inherit',
     windowsHide: true

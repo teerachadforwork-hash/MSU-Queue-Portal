@@ -10,7 +10,7 @@ import { options } from '../Common'
 import { PostForm, Select } from '../Forms'
 
 const primary = ['q', 'year', 'quarter', 'month', 'start', 'end']
-const dimensions = ['faculty', 'department', 'service', 'category', 'priority', 'status', 'staff', 'sla']
+const dimensions = ['faculty', 'department', 'service', 'category_group', 'category', 'priority', 'status', 'staff', 'sla']
 
 const quarters = ['ต.ค.–ธ.ค.', 'ม.ค.–มี.ค.', 'เม.ย.–มิ.ย.', 'ก.ค.–ก.ย.'].map((text, i) => ({
   id: String(i + 1),

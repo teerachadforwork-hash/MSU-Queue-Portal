@@ -123,7 +123,7 @@ const Navigation = (props: Props) => {
         {!compact && (
           <Link className='nav-brand' href={pathname.startsWith('/admin') ? '/admin' : '/home'} aria-label='กลับหน้าหลัก'>
             <Logo />
-            <span>Queue</span>
+            <span>MSU-ReQuest</span>
           </Link>
         )}
         <IconButton

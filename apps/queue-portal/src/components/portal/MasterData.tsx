@@ -1,10 +1,11 @@
 import { Alert, Button, Chip, TextField } from '@mui/material'
 
 import type { Entry } from '@/domain/model'
+import { categoryGroups } from '@/domain/model'
 import { masterAreas, masterLabels } from '@/server/management'
 import type { Params } from '@/server/query'
-import { Panel } from './Common'
-import { PostForm } from './Forms'
+import { options, Panel } from './Common'
+import { PostForm, Select } from './Forms'
 
 export default function MasterData({ area, entries, query }: { area: string; entries: Entry[]; query: Params }) {
   const kinds = masterAreas[area]
@@ -63,6 +64,10 @@ export default function MasterData({ area, entries, query }: { area: string; ent
                 required
                 slotProps={{ htmlInput: { maxLength: 200 } }}
               />
+              {kind === 'category' && (
+                <Select name='category_group' label='กลุ่มประเภทคำร้อง' required empty='เลือกกลุ่มประเภทคำร้อง'
+                  options={options(categoryGroups)} value={entry?.parent ?? ''} />
+              )}
             </div>
             <label className='native-check'>
               <input type='checkbox' name='active' defaultChecked={entry?.active ?? true} />
@@ -103,6 +108,7 @@ export default function MasterData({ area, entries, query }: { area: string; ent
                     <tr>
                       <th>{nameLabel}</th>
                       <th>รหัส</th>
+                      {kind === 'category' && <th>กลุ่มประเภทคำร้อง</th>}
                       <th>สถานะ</th>
                       <th>จัดการ</th>
                     </tr>
@@ -112,6 +118,7 @@ export default function MasterData({ area, entries, query }: { area: string; ent
                       <tr key={item.id}>
                         <td>{item.name}</td>
                         <td>{item.id}</td>
+                        {kind === 'category' && <td>{entries.find(g => g.kind === 'categoryGroup' && g.id === item.parent)?.name ?? '—'}</td>}
                         <td>
                           <Chip
                             size='small'

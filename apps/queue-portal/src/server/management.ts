@@ -1,6 +1,6 @@
 import type { DB } from './db'
 import { log, rows } from './db'
-import { allowed, check, permissions, priorities, statuses } from '../domain/model'
+import { allowed, categoryGroups, check, permissions, priorities, staffGroups, statuses } from '../domain/model'
 import type { Permission, Person, Priority } from '../domain/model'
 import { managed } from '../configs/portalNavigation'
 import { field, numberField, required, recordQueue } from './workflow'
@@ -102,7 +102,11 @@ async function readPersonProfile(db: DB, f: FormData, fallback?: Person) {
     )
   }
 
-  return { name, faculty, department, email, phone, role }
+  const staffGroup = f.has('staff_group') ? required(f, 'staff_group', 20) : fallback?.staff_group ?? 'ALL'
+
+  check(Object.hasOwn(staffGroups, staffGroup), 'สายงานเจ้าหน้าที่ไม่ถูกต้อง')
+
+  return { name, faculty, department, email, phone, role, staffGroup }
 }
 
 export async function manage(db: DB, p: Person, area: string, f: FormData) {
@@ -121,11 +125,11 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
 
     check(!existing, 'รหัสพนักงานนี้มีอยู่ในระบบแล้ว')
 
-    const { name, faculty, department, email, phone, role } = await readPersonProfile(db, f)
+    const { name, faculty, department, email, phone, role, staffGroup } = await readPersonProfile(db, f)
 
     await db.query(
-      'INSERT INTO directory(id,name,department,faculty,email,phone,role,permissions,active,available) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-      [key, name, department, faculty, email, phone, role, [], enabled, role === 'ADMIN' && f.has('available')]
+      'INSERT INTO directory(id,name,department,faculty,email,phone,role,permissions,active,available,staff_group) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      [key, name, department, faculty, email, phone, role, [], enabled, role === 'ADMIN' && f.has('available'), staffGroup]
     )
 
     if (role === 'ADMIN' && f.has('syncAssignments')) {
@@ -159,6 +163,7 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
     check(target, 'ไม่พบบุคลากร')
 
     check(target.permissions.every(x => p.permissions.includes(x)), 'ไม่สามารถแก้ไขบัญชีที่มีสิทธิ์สูงกว่า')
+
     if (area === 'permissions') {
       check(key !== p.id, 'ไม่สามารถเปลี่ยนสิทธิ์บัญชีที่ใช้งานอยู่')
       const selected = f.getAll('permissions').map(String)
@@ -171,7 +176,7 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
       await db.query('UPDATE directory SET permissions=$2 WHERE id=$1', [key, selected])
       await db.query('DELETE FROM sessions WHERE employee=$1', [key])
     } else {
-      const { name, faculty, department, email, phone, role } = await readPersonProfile(db, f, target)
+      const { name, faculty, department, email, phone, role, staffGroup } = await readPersonProfile(db, f, target)
 
       check(key !== p.id || (role === target.role && enabled), 'ไม่สามารถเปลี่ยนบทบาทหรือระงับบัญชีที่กำลังใช้งานอยู่')
 
@@ -187,8 +192,8 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
       }
 
       await db.query(
-        "UPDATE directory SET name=$2,department=$3,faculty=$4,email=$5,phone=$6,role=$7,active=$8,available=$9,permissions=CASE WHEN $7='ADMIN' THEN permissions ELSE '{}' END WHERE id=$1",
-        [key, name, department, faculty, email, phone, role, enabled, role === 'ADMIN' && f.has('available')]
+        "UPDATE directory SET name=$2,department=$3,faculty=$4,email=$5,phone=$6,role=$7,active=$8,available=$9,staff_group=$10,permissions=CASE WHEN $7='ADMIN' THEN permissions ELSE '{}' END WHERE id=$1",
+        [key, name, department, faculty, email, phone, role, enabled, role === 'ADMIN' && f.has('available'), staffGroup]
       )
 
       if (role === 'ADMIN' && f.has('syncAssignments')) {
@@ -268,10 +273,16 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
       )
     if (kind === 'fiscal') check(/^2\d{3}$/.test(key), 'ปีงบประมาณต้องเป็นปี พ.ศ.')
 
-    const conflict = op === 'masterCreate' ? 'DO NOTHING' : 'DO UPDATE SET name=excluded.name,active=excluded.active'
+    const parent = kind === 'category' ? required(f, 'category_group', 20) : null
+
+    if (parent) check(Object.hasOwn(categoryGroups, parent), 'กลุ่มประเภทคำร้องไม่ถูกต้อง')
+
+    const conflict = op === 'masterCreate' ? 'DO NOTHING' : 'DO UPDATE SET name=excluded.name,active=excluded.active' +
+      (kind === 'category' ? ',parent=excluded.parent' : '')
+
     const result = await db.query(
-      'INSERT INTO master(kind,id,name,active) VALUES($1,$2,$3,$4) ON CONFLICT(kind,id) ' + conflict,
-      [kind, key, required(f, 'name', 200), enabled]
+      'INSERT INTO master(kind,id,name,active,parent) VALUES($1,$2,$3,$4,$5) ON CONFLICT(kind,id) ' + conflict,
+      [kind, key, required(f, 'name', 200), enabled, parent]
     )
 
     check(result.rowCount, 'รหัสนี้มีอยู่แล้ว กรุณาใช้รหัสอื่น หรือเลือกแก้ไขรายการเดิม')
@@ -324,9 +335,11 @@ export async function manage(db: DB, p: Person, area: string, f: FormData) {
     )
 
     check(service, 'ไม่พบระบบ')
+
     if (f.has('previousSla')) {
       check(f.get('previousSla') === JSON.stringify(service.sla_hours), 'ค่า SLA มีการเปลี่ยนแปลง กรุณาเลือกระบบและตรวจสอบค่าอีกครั้ง')
     }
+
     await db.query('UPDATE service SET sla_hours=$2 WHERE id=$1', [key, sla])
   } else check(false, 'รายการไม่ถูกต้อง')
   await db.query(

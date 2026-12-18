@@ -381,6 +381,7 @@ table tbody tr[tabindex='0'] {
   table tbody tr:hover {
     z-index: 1;
     background-color: var(--portal-table-row-hover);
+    box-shadow: var(--portal-row-shadow);
   }
 
   .workspace .personal-request:hover {

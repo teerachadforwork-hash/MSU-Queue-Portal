@@ -11,6 +11,7 @@ const dimensionColumns = {
   department: ['department', 'department_name'],
   service: ['service_id', 'service'],
   category: ['category_id', 'category'],
+  category_group: ['category_group', 'category_group_name'],
   status: ['status', 'status'],
   priority: ['priority', 'priority'],
   sla: ['sla', 'sla']
@@ -35,7 +36,7 @@ export async function aggregateReport(person: Person, params: Params, db: DB = p
 
   const [data] = await rows<ReportData>(
     `WITH filtered AS MATERIALIZED (
-    SELECT faculty,faculty_name,department,department_name,service_id,service,category_id,category,status,priority,sla,
+    SELECT faculty,faculty_name,department,department_name,service_id,service,category_id,category,category_group,category_group_name,status,priority,sla,
       fiscal,quarter,entered,accepted,finished,deadline,entered_day,finished_day,wait_hours,work_hours,staff_id,staff ${from}
   ) SELECT count(*)::int total, ${response} response, ${resolution} resolution,
     percentile_cont(0.5) within group(order by work_hours) FILTER (WHERE ${resolutionMeasured}) median,
@@ -83,7 +84,7 @@ async function reportChoices(person: Person, db: DB) {
 
   const [record] = await rows<{ options: Choices }>(
     `WITH visible AS MATERIALIZED (
-    SELECT faculty,faculty_name,department,department_name,service_id,service,category_id,category,status,priority,sla,
+    SELECT faculty,faculty_name,department,department_name,service_id,service,category_id,category,category_group,category_group_name,status,priority,sla,
     staff_id,staff,fiscal,group_id FROM request_view v WHERE ${scope(person, 'admin')})
     SELECT json_build_object(${lists.join(',')}) options`,
     [person.id],

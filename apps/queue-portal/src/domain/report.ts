@@ -6,7 +6,7 @@ export type Split = Breakdown & { segment: string }
 export type StaffTimes = { id: string; label: string; response: number | null; resolution: number | null }
 export type DurationBox = { id: string; label: string; n: number; values: number[] }
 export type Frequency = { day: number; hour: number; n: number }
-export type Dimension = 'status' | 'priority' | 'category' | 'faculty' | 'department' | 'service' | 'sla'
+export type Dimension = 'status' | 'priority' | 'category' | 'category_group' | 'faculty' | 'department' | 'service' | 'sla'
 export interface ReportData {
   total: number
   response: number | null

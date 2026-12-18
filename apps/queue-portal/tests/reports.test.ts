@@ -55,10 +55,12 @@ test('scoped reporting reconciles to source requests, terminal outcomes and fisc
       WHERE d.id=$3`,
       [subject, staff.id, user.id]
     )
+    await db.query("UPDATE request SET category_group='CG-TECH' WHERE subject=$1 AND status='COMPLETED'", [subject])
     const params = { q: subject }
     const data = await aggregateReport(staff, params, db)
 
     assert.equal(data.total, 6)
+    assert.deepEqual(data.groups.category_group.map(row => [row.id, row.n]), [['CG-GENERAL', 3], ['CG-TECH', 3]])
     for (const group of Object.values(data.groups))
       assert.equal(
         group.reduce((sum, row) => sum + row.n, 0),
@@ -89,6 +91,7 @@ test('scoped reporting reconciles to source requests, terminal outcomes and fisc
     )
 
     const combinations: Record<string,string>[] = [
+      { category_group: 'CG-TECH' },
       { year: '2569', quarter: '1' },
       { period: '2025-10' },
       { hour: '0', weekday: '3' },
@@ -107,11 +110,14 @@ test('scoped reporting reconciles to source requests, terminal outcomes and fisc
       assert.equal(report.total, list.items.length)
       assert.equal(new Set(list.items.map(r => r.id)).size, report.total)
     }
+
     const cumulative=sections.flatMap(s=>s.charts).find(chart=>chart.kind==='line')!
+
     assert.equal(cumulative.rows.at(-1)?.values[0],6)
     await db.query(`UPDATE request SET accepted=entered+interval '1 hour',finished=entered+interval '5 hours',
       status='COMPLETED' WHERE subject=$1 AND status<>'COMPLETED'`,[subject])
     const completed=await aggregateReport(manager,params,db)
+
     assert.equal(completed.boxes[0].n,6)
     assert.deepEqual(completed.boxes[0].values,[1,2.5,4,4,5])
 

@@ -37,6 +37,7 @@ const columns = {
   entered: 'วันที่แจ้ง',
   service: 'ระบบสารสนเทศ',
   category: 'ประเภทคำร้อง',
+  category_group: 'กลุ่มประเภทคำร้อง',
   faculty: 'คณะ',
   department: 'หน่วยงาน',
   staff: 'ผู้รับผิดชอบ',
@@ -54,6 +55,7 @@ export type TableTicket = Pick<
   | 'entered'
   | 'service'
   | 'category'
+  | 'category_group_name'
   | 'faculty_name'
   | 'department_name'
   | 'staff'
@@ -110,6 +112,8 @@ export default function ReportTable({
         )
       case 'entered':
         return thaiDate(r.entered)
+      case 'category_group':
+        return r.category_group_name
       case 'faculty':
         return r.faculty_name
       case 'department':

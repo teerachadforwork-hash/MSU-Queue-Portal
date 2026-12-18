@@ -50,7 +50,7 @@ export type Config = {
 }
 
 const themeConfig: Config = {
-  templateName: 'MSU Queue',
+  templateName: 'MSU-ReQuest',
   homePageUrl: '/home',
   settingsCookieName: 'msu-queue-settings',
   mode: 'light', // 'system', 'light', 'dark'

@@ -28,8 +28,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
   const { items } = await ticketList(p, 'admin', area, q, true)
 
   const filterNames: Record<string,string> = { ...Object.fromEntries(Object.entries(fields).map(([key,[name]]) => [key,name])), ...(area === 'reports' ? reportFields : {}) }
+
   const metadata = [
-    'กองแผนงาน มหาวิทยาลัยมหาสารคาม',
+    'MSU-ReQuest · กองแผนงาน มหาวิทยาลัยมหาสารคาม',
     'รายงานคำร้อง · ' + area,
     'จัดทำโดย ' + p.name + ' · ' + thaiDate(new Date(), true),
     'ตัวกรอง ' +
@@ -45,6 +46,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
     'หัวข้อ',
     'ระบบ',
     'ประเภท',
+    'กลุ่มประเภทคำร้อง',
     'คณะ',
     'สังกัด',
     'ผู้รับผิดชอบ',
@@ -61,6 +63,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
     r.subject,
     r.service,
     r.category,
+    r.category_group_name,
     r.faculty_name,
     r.department_name,
     r.staff,
@@ -113,7 +116,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ format: 
     headers['Content-Type'] = 'text/html; charset=utf-8'
     delete headers['Content-Disposition']
   } else {
-    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: 'MSU Queue Report' } })
+    const doc = new PDFDocument({ size: 'A4', margin: 44, info: { Title: 'MSU-ReQuest Report' } })
+
     doc.registerFont('heading', resolve(process.cwd(), 'public/fonts/Mornamchi-Bold.woff2'))
     doc.registerFont('body', resolve(process.cwd(), 'public/fonts/Mornamchi-Regular.woff2'))
     const data: Buffer[] = []

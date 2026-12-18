@@ -4,9 +4,12 @@ import { resolve, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 import pg from 'pg'
+import { deliverNext, smtpTransport } from './email-outbox.mjs'
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required')
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL })
+const transport = smtpTransport(process.env)
+if (!transport) console.info('SMTP is unconfigured. Queued email will remain pending.')
 
 async function tick() {
   const db = await pool.connect()
@@ -75,13 +78,21 @@ async function tick() {
   }
 }
 
+async function sendQueuedMail() {
+  if (!transport) return
+  for (let count = 0; count < 25; count++) {
+    if (!(await deliverNext(pool, transport, process.env.SMTP_FROM))) break
+  }
+}
+
 try {
   do {
-    try {
-      await tick()
-    } catch (e) {
-      console.error(e.message)
-      if (process.argv.includes('--once')) throw e
+    const results = await Promise.allSettled([tick(), sendQueuedMail()])
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error(result.reason.message)
+        if (process.argv.includes('--once')) throw result.reason
+      }
     }
 
     if (process.argv.includes('--once')) break

@@ -1,7 +1,7 @@
 import { pool, rows } from './db'
 import type { DB } from './db'
-import { allowed, check, fiscalPeriod } from '../domain/model'
-import type { Activity, Entry, Person, Policy, Service, Ticket } from '../domain/model'
+import { allowed, check, fiscalPeriod, preferredStaffGroup } from '../domain/model'
+import type { Activity, CategoryGroup, Entry, Person, Policy, Service, StaffGroup, Ticket } from '../domain/model'
 
 export type Params = Record<string, string>
 export type Search = Record<string, string | string[] | undefined>
@@ -29,6 +29,7 @@ export const fields: Record<string, [string, string, 'text' | 'number' | 'date' 
   q: ['ค้นหาหมายเลขหรือข้อความ', '', 'text'],
   year: ['ปีงบประมาณ', 'fiscal', 'number'],
   service: ['ระบบสารสนเทศ', 'service_id', 'choice'],
+  category_group: ['กลุ่มประเภทคำร้อง', 'category_group', 'choice'],
   category: ['ประเภทคำร้อง', 'category_id', 'choice'],
   faculty: ['คณะ / วิทยาลัย', 'faculty', 'choice'],
   priority: ['ระดับความสำคัญ', 'priority', 'choice'],
@@ -75,7 +76,7 @@ const reportMetrics: Record<string, string> = {
 }
 
 const reportSortColumns: Record<string, string> = {
-  id: 'id', subject: 'subject', entered: 'entered', service: 'service', category: 'category',
+  id: 'id', subject: 'subject', entered: 'entered', service: 'service', category: 'category', category_group: 'category_group_name',
   faculty: 'faculty_name', department: 'department_name', staff: 'staff', status: 'status',
   sla: 'sla', position: 'position', priority: "CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END"
 }
@@ -202,7 +203,29 @@ export async function events(id: string, view: View) {
 }
 
 export const masters = (db: DB = pool()) =>
-  rows<Entry>("SELECT kind,id,name,active FROM master WHERE kind <> 'facultyGroup' ORDER BY kind,id", [], db)
+  rows<Entry>("SELECT kind,id,name,parent,active FROM master WHERE kind <> 'facultyGroup' ORDER BY kind,id", [], db)
+
+export function availableAssignees(
+  service: string,
+  group: CategoryGroup,
+  exclude: string | null,
+  db: DB | null = null,
+  includeUnmatched = false
+) {
+  return rows<{ id: string; name: string; staff_group: StaffGroup }>(
+    `SELECT d.id,d.name,d.staff_group FROM assignment a JOIN directory d ON d.id=a.staff CROSS JOIN portal_policy p
+     WHERE a.service=$1 AND d.active AND d.available AND d.role='ADMIN' AND d.id IS DISTINCT FROM $3
+     AND ($4 OR d.staff_group IN ($2,'ALL') OR NOT EXISTS (
+       SELECT 1 FROM assignment ax JOIN directory dx ON dx.id=ax.staff
+       WHERE ax.service=$1 AND dx.active AND dx.available AND dx.role='ADMIN'
+         AND dx.staff_group IN ($2,'ALL') AND dx.id IS DISTINCT FROM $3))
+     ORDER BY CASE d.staff_group WHEN $2 THEN 0 WHEN 'ALL' THEN 1 ELSE 2 END,
+       (a.primary_staff AND p.prefer_primary) DESC,
+       (SELECT count(*) FROM request WHERE staff_id=d.id AND status IN ('PENDING','ACCEPTED','IN_PROGRESS')),d.id`,
+    [service, preferredStaffGroup(group), exclude, includeUnmatched],
+    db ?? pool()
+  )
+}
 
 export async function policy(db: DB = pool()) {
   return (await rows<Policy>('SELECT * FROM portal_policy', [], db))[0]
@@ -224,6 +247,7 @@ export async function summaries(p: Person, view: View, params: Params) {
     faculty: 'faculty_name',
     department: 'department_name',
     service: 'service',
+    category_group: 'category_group_name',
     category: 'category',
     staff: 'staff',
     sla: 'sla',
@@ -254,6 +278,7 @@ return groups
 export async function facets(p: Person, view: View) {
   const allowedKeys: Record<string, string> = {
     service: 'service_id',
+    category_group: 'category_group',
     category: 'category_id',
     faculty: 'faculty',
     department: 'department',
@@ -263,6 +288,7 @@ export async function facets(p: Person, view: View) {
 
   const labels: Record<string, string> = {
     service: 'service',
+    category_group: 'category_group_name',
     category: 'category',
     faculty: 'faculty_name',
     department: 'department_name',

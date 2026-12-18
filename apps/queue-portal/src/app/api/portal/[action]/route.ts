@@ -51,6 +51,7 @@ return '/requests/' + id + '/result'
             view = form.get('view') === 'admin' ? 'admin' : 'personal'
 
           await updateTicket(db, p, view, id, form)
+          if (form.get('op') === 'transfer') return '/admin/requests?saved=1'
           
 return (view === 'admin' ? '/admin' : '') + '/requests/' + id + '?saved=1'
         }

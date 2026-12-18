@@ -18,17 +18,17 @@ INSERT INTO master(kind,id,name,parent) VALUES
 ('faculty','F17','คณะวิทยาการสารสนเทศ',NULL),
 ('faculty','F18','คณะสิ่งแวดล้อมและทรัพยากรศาสตร์',NULL),
 ('faculty','F19','คณะสถาปัตยกรรมศาสตร์ ผังเมืองและนฤมิตศิลป์',NULL),
-('category','C01','ไม่สามารถเข้าสู่ระบบได้',NULL),
-('category','C02','ระบบไม่สามารถใช้งานได้',NULL),
-('category','C03','ไม่สามารถบันทึกข้อมูลได้',NULL),
-('category','C04','ข้อมูลผิดพลาดหรือไม่ถูกต้อง',NULL),
-('category','C05','ขอเพิ่มหรือแก้ไขข้อมูล',NULL),
-('category','C06','ขอสิทธิ์การเข้าใช้งาน',NULL),
-('category','C07','ปัญหาการออกรายงาน',NULL),
-('category','C08','ขอคำแนะนำการใช้งาน',NULL),
-('category','C09','ขอปรับปรุงหรือเพิ่มฟังก์ชัน',NULL),
-('category','C10','ปัญหาด้านประสิทธิภาพระบบ',NULL),
-('category','C11','อื่น ๆ',NULL),
+('category','C01','ไม่สามารถเข้าสู่ระบบได้','CG-GENERAL'),
+('category','C02','ระบบไม่สามารถใช้งานได้','CG-TECH'),
+('category','C03','ไม่สามารถบันทึกข้อมูลได้','CG-TECH'),
+('category','C04','ข้อมูลผิดพลาดหรือไม่ถูกต้อง','CG-TECH'),
+('category','C05','ขอเพิ่มหรือแก้ไขข้อมูล','CG-GENERAL'),
+('category','C06','ขอสิทธิ์การเข้าใช้งาน','CG-GENERAL'),
+('category','C07','ปัญหาการออกรายงาน','CG-TECH'),
+('category','C08','ขอคำแนะนำการใช้งาน','CG-GENERAL'),
+('category','C09','ขอปรับปรุงหรือเพิ่มฟังก์ชัน','CG-TECH'),
+('category','C10','ปัญหาด้านประสิทธิภาพระบบ','CG-TECH'),
+('category','C11','อื่น ๆ','CG-GENERAL'),
 ('department','D1','สำนักงานคณะ',NULL),
 ('department','D2','กองแผนงาน',NULL),
 ('serviceGroup','S1','กลุ่มงานแผน',NULL),
@@ -49,11 +49,11 @@ INSERT INTO assignment SELECT CASE WHEN n%3=0 THEN 'TEST-A02' ELSE 'TEST-A01' EN
 INSERT INTO assignment SELECT 'TEST-M01',id,false FROM service ON CONFLICT DO NOTHING;
 WITH demo AS (SELECT n,CASE WHEN n<4 THEN (make_date(extract(year FROM now() AT TIME ZONE 'Asia/Bangkok')::int-(CASE WHEN extract(month FROM now() AT TIME ZONE 'Asia/Bangkok')<10 THEN 1 ELSE 0 END),9,28)::timestamp AT TIME ZONE 'Asia/Bangkok') ELSE now()-n*interval '3 hours' END AS t,
  (ARRAY['PENDING','ACCEPTED','IN_PROGRESS','COMPLETED','CANCELLED','OUT_OF_SCOPE'])[(n%6)+1] AS st FROM generate_series(0,29)n)
-INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,accepted,finished,finish_fiscal,deadline,resolution,reason)
-SELECT 'DEMO-'||lpad(n::text,4,'0'),gen_random_uuid(),d.id,a.staff,a.service,'C02',
+INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,contact_email,contact_phone,category_group,accepted,finished,finish_fiscal,deadline,resolution,reason)
+SELECT 'DEMO-'||lpad(n::text,4,'0'),gen_random_uuid(),d.id,a.staff,a.service,c.id,
  (ARRAY['เปิดหน้ารายงานไม่ได้','ตรวจสอบข้อมูลประจำเดือน','ขอคำแนะนำการใช้งาน'])[(n%3)+1],'ข้อมูลตัวอย่างสำหรับทดสอบขั้นตอนการให้บริการ',t,
  extract(year FROM (t AT TIME ZONE 'Asia/Bangkok')+interval '3 months')::int+543,extract(quarter FROM (t AT TIME ZONE 'Asia/Bangkok')+interval '3 months')::int,
- (ARRAY['HIGH','MEDIUM','LOW'])[((n/2)%3)+1],st,d.faculty,f.name,'',d.department,'สำนักงานคณะ',d.name,
+ (ARRAY['HIGH','MEDIUM','LOW'])[((n/2)%3)+1],st,d.faculty,f.name,'',d.department,'สำนักงานคณะ',d.name,d.email,d.phone,c.parent,
  CASE WHEN st IN ('ACCEPTED','IN_PROGRESS','COMPLETED') THEN t+interval '1 hour' END,
  CASE WHEN st IN ('COMPLETED','CANCELLED','OUT_OF_SCOPE') THEN t+interval '2 hours' END,
  CASE WHEN st='COMPLETED' THEN extract(year FROM ((t+interval '2 hours') AT TIME ZONE 'Asia/Bangkok')+interval '3 months')::int+543 END,
@@ -61,6 +61,7 @@ SELECT 'DEMO-'||lpad(n::text,4,'0'),gen_random_uuid(),d.id,a.staff,a.service,'C0
  CASE WHEN st='OUT_OF_SCOPE' THEN 'งานที่แจ้งอยู่นอกขอบเขตของระบบนี้' WHEN st='CANCELLED' THEN 'ผู้แจ้งยกเลิกคำร้องทดสอบ' END
  FROM demo JOIN directory d ON d.id=CASE WHEN n%4=0 THEN 'TEST-U02' ELSE 'TEST-U01' END
  JOIN master f ON f.kind='faculty' AND f.id=d.faculty JOIN assignment a ON a.service='SVC-'||(1+n%8) AND a.primary_staff
+ JOIN master c ON c.kind='category' AND c.id=CASE WHEN n%2=0 THEN 'C02' ELSE 'C01' END
  ON CONFLICT DO NOTHING;
 INSERT INTO event(request_id,actor,action,public_status,at)
  SELECT id,owner_id,'create','PENDING',entered FROM request WHERE id LIKE 'DEMO-%' AND NOT EXISTS(SELECT 1 FROM event WHERE request_id=request.id AND action='create');

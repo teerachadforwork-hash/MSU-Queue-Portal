@@ -24,7 +24,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Se
     <main className='login-page'>
       <div className='login-identity'>
         <Logo />
-        <span>Queue</span>
+        <span>MSU-ReQuest</span>
       </div>
       <div className='login-mode'>
         <ModeDropdown />

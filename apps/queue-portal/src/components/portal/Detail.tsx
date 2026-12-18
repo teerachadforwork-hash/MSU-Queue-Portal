@@ -4,17 +4,18 @@ import { Alert, Button, TextField } from '@mui/material'
 
 import Link from '@/components/Link'
 import { requireUser } from '@/server/auth'
-import { events, one, scope } from '@/server/query'
+import { availableAssignees, events, one, scope } from '@/server/query'
 import type { Params, View } from '@/server/query'
-import { allowed, priorities, statuses, tracking, transitions, thaiDate } from '@/domain/model'
+import { allowed, priorities, staffGroups, statuses, tracking, transitions, thaiDate } from '@/domain/model'
 import { rows } from '@/server/db'
 import { Denied, Feedback, Header, Meta, Panel, StatusChip, Submit } from './Common'
-import { PostForm } from './Forms'
+import { PostForm, Select } from './Forms'
 import { PersonalRequestStatus } from './PersonalRequestStatus'
 
 const actionNames: Record<string, string> = {
   create: 'สร้างคำร้อง',
   assign: 'มอบหมายครั้งแรก',
+  transfer: 'ส่งต่อคำร้อง',
   classify: 'ประมวลผลความสำคัญ',
   edit: 'แก้ไขคำร้อง',
   ack: 'ยืนยันการรับผล',
@@ -40,7 +41,10 @@ export default async function Detail({ id, view, params }: { id: string; view: V
   if (!r) notFound()
   const path = (admin ? '/admin' : '') + '/requests/' + id
 
-  const [timeline, attachments, history, related, similar, contact, reasons] = await Promise.all([
+  const active = ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(r.status)
+  const mine = admin && r.staff_id === p.id
+
+  const [timeline, attachments, history, related, similar, contact, reasons, targets] = await Promise.all([
     events(id, view),
     rows<{ id: string; name: string }>('SELECT id,name FROM attachment WHERE request_id=$1 ORDER BY name', [id]),
     admin
@@ -64,12 +68,11 @@ export default async function Detail({ id, view, params }: { id: string; view: V
           [p.id, id, r.service_id, r.subject, r.category_id, r.owner_id]
         )
       : [],
-    admin ? rows<{ email: string; phone: string }>('SELECT email,phone FROM directory WHERE id=$1', [r.owner_id]) : [],
-    admin ? rows<{ name: string }>("SELECT name FROM master WHERE kind='returnReason' AND active ORDER BY name") : []
+    !r.contact_email || !r.contact_phone
+      ? rows<{ email: string; phone: string }>('SELECT email,phone FROM directory WHERE id=$1', [r.owner_id]) : [],
+    admin ? rows<{ name: string }>("SELECT name FROM master WHERE kind='returnReason' AND active ORDER BY name") : [],
+    mine && active ? availableAssignees(r.service_id, r.category_group, r.staff_id, null, true) : []
   ])
-
-  const active = ['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(r.status),
-    mine = admin && r.staff_id === p.id
 
   const action = (op: string, label: string, note = false, extra?: React.ReactNode) => (
     <PostForm
@@ -127,6 +130,9 @@ export default async function Detail({ id, view, params }: { id: string; view: V
             values={{
               ระบบสารสนเทศ: r.service,
               ประเภท: r.category,
+              กลุ่มประเภทคำร้อง: r.category_group_name,
+              อีเมล: r.contact_email || contact[0]?.email,
+              เบอร์โทรศัพท์: r.contact_phone || contact[0]?.phone,
               วันที่แจ้ง: thaiDate(r.entered, true),
               ปีงบประมาณที่รับ: r.fiscal,
               ไตรมาส: r.quarter,
@@ -147,13 +153,9 @@ export default async function Detail({ id, view, params }: { id: string; view: V
               <strong>ไฟล์แนบ</strong>
               {attachments.map(a => (
                 <div key={a.id}>
-                  {admin ? (
-                    <a className='text-link' href={'/api/files/' + a.id}>
-                      {a.name}
-                    </a>
-                  ) : (
-                    a.name
-                  )}
+                  <a className='text-link' href={'/api/files/' + a.id}>
+                    {a.name}
+                  </a>
                 </div>
               ))}
             </div>
@@ -165,8 +167,6 @@ export default async function Detail({ id, view, params }: { id: string; view: V
           <Meta
             values={{
               ผู้แจ้ง: r.requester + ' · ' + r.owner_id,
-              อีเมล: contact[0]?.email,
-              เบอร์โทรศัพท์: contact[0]?.phone,
               'คณะ ณ วันที่ส่ง': r.faculty_name,
               'สังกัด ณ วันที่ส่ง': r.department_name,
               เจ้าหน้าที่ผู้รับผิดชอบ: r.staff,
@@ -204,6 +204,21 @@ export default async function Detail({ id, view, params }: { id: string; view: V
               </details>
             ))}
           </div>
+        </Panel>
+      )}
+      {mine && active && (
+        <Panel title='ส่งต่อคำร้อง'>
+          {targets.length ? action('transfer', 'ยืนยันส่งต่อคำร้อง', true,
+            <Select name='target' label='ปลายทาง' required empty='เลือกเจ้าหน้าที่หรือสายงาน'
+              options={[
+                ...(targets.some(d => d.staff_group !== 'GENERAL')
+                  ? [{ id: 'group:TECH', name: 'สายสารสนเทศ · เลือกเจ้าหน้าที่อัตโนมัติ' }] : []),
+                ...(targets.some(d => d.staff_group !== 'TECH')
+                  ? [{ id: 'group:GENERAL', name: 'สายงานทั่วไป · เลือกเจ้าหน้าที่อัตโนมัติ' }] : []),
+                ...targets.map(d => ({ id: 'staff:' + d.id, name: d.name + ' · ' + staffGroups[d.staff_group] }))
+              ]}
+            />
+          ) : <p>ยังไม่มีเจ้าหน้าที่คนอื่นที่พร้อมรับคำร้องของระบบนี้</p>}
         </Panel>
       )}
       {mine && active && (

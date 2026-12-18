@@ -53,7 +53,9 @@ export default async function NewRequest({ searchParams }: { searchParams: Promi
           <RequestForm
             services={services.map(({ id, name, scope, categories }) => ({ id, name, scope, categories }))}
             attachmentNames={attachments.map(a => a.name)}
-            categories={entries.filter(x => x.kind === 'category' && x.active).map(({ id, name }) => ({ id, name }))}
+            categories={entries.filter(x => x.kind === 'category' && x.active)}
+            email={(q.edit && r?.contact_email) || p.email}
+            phone={(q.edit && r?.contact_phone) || p.phone}
             formKey={randomUUID()}
             back={'/requests/new' + (id ? '?' + (q.edit ? 'edit' : 'original') + '=' + id : '')}
             policy={{ file_mb: config.file_mb, file_types: config.file_types }}

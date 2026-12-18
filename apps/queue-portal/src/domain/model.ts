@@ -6,6 +6,11 @@ export const statuses = {
   CANCELLED: 'ยกเลิกคำร้อง',
   OUT_OF_SCOPE: 'นอกเหนือขอบเขตความรับผิดชอบ'
 } as const
+export const categoryGroups = { 'CG-GENERAL': 'งานสนับสนุนทั่วไป', 'CG-TECH': 'งานเทคนิคและบั๊กระบบ' } as const
+export const staffGroups = { GENERAL: 'เจ้าหน้าที่ทั่วไป', TECH: 'เจ้าหน้าที่สารสนเทศ', ALL: 'รับได้ทั้งสองสายงาน' } as const
+export type CategoryGroup = keyof typeof categoryGroups
+export type StaffGroup = keyof typeof staffGroups
+
 export const priorities = { HIGH: 'สูง', MEDIUM: 'ปานกลาง', LOW: 'ต่ำ' } as const
 export const tracking = {
   ON_TRACK: 'ตามกำหนด',
@@ -19,11 +24,19 @@ export type Priority = keyof typeof priorities
 export type Tracking = keyof typeof tracking
 export const transitions: Record<Status, Status[]> = {
   PENDING: ['ACCEPTED', 'OUT_OF_SCOPE', 'CANCELLED'],
-  ACCEPTED: ['IN_PROGRESS'],
-  IN_PROGRESS: ['COMPLETED'],
+  ACCEPTED: ['IN_PROGRESS', 'OUT_OF_SCOPE'],
+  IN_PROGRESS: ['COMPLETED', 'OUT_OF_SCOPE'],
   COMPLETED: ['IN_PROGRESS'],
   CANCELLED: [],
   OUT_OF_SCOPE: []
+}
+
+export function preferredStaffGroup(group: CategoryGroup): Exclude<StaffGroup, 'ALL'> {
+  return group === 'CG-TECH' ? 'TECH' : 'GENERAL'
+}
+
+export function categoryGroupForStaff(staff: StaffGroup, current: CategoryGroup): CategoryGroup {
+  return staff === 'TECH' ? 'CG-TECH' : staff === 'GENERAL' ? 'CG-GENERAL' : current
 }
 export const permissions = {
   overview: 'ดูภาพรวมทุกระบบ',
@@ -48,12 +61,14 @@ export interface Person {
   role: 'ADMIN' | 'USER'
   permissions: Permission[]
   active: boolean
+  staff_group: StaffGroup
   available: boolean
 }
 export interface Entry {
   id: string
   name: string
   kind: string
+  parent: string | null
   active: boolean
 }
 export interface Service {
@@ -97,6 +112,10 @@ export interface Ticket {
   deadline: Date
   position: number | null
   category: string
+  contact_email: string
+  contact_phone: string
+  category_group: CategoryGroup
+  category_group_name: string
   category_id: string
   service: string
   service_id: string

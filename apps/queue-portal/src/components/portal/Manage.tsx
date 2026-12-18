@@ -4,7 +4,7 @@ import { Button, Chip, TextField, Alert } from '@mui/material'
 
 import { requireUser, personFields, personFrom } from '@/server/auth'
 import { rows } from '@/server/db'
-import { allowed, permissions, priorities, thaiDate } from '@/domain/model'
+import { allowed, permissions, priorities, staffGroups, thaiDate } from '@/domain/model'
 import type { Activity, Person, Service } from '@/domain/model'
 import { managed } from '@/configs/portalNavigation'
 import { masterAreas } from '@/server/management'
@@ -284,6 +284,7 @@ return (
                               color={x.role === 'ADMIN' ? 'primary' : 'default'}
                               label={x.role === 'ADMIN' ? 'เจ้าหน้าที่กองแผนงาน' : 'บุคลากรทั่วไป'}
                             />
+                            {x.role === 'ADMIN' && <div className='subtle'>{staffGroups[x.staff_group]}</div>}
                           </td>
                           <td data-label='ภาระงานที่รับผิดชอบ'>
                             {x.role === 'ADMIN' ? (

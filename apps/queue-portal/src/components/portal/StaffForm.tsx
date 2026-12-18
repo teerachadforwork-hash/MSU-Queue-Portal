@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { Alert, Button, Chip, Divider, TextField } from '@mui/material'
 
 import type { Person } from '@/domain/model'
+import { staffGroups } from '@/domain/model'
 import { PostForm, Select } from './Forms'
 
 type Choice = { id: string; name: string }
@@ -187,6 +188,10 @@ export function StaffForm({
           )}
         </div>
 
+        {role === 'ADMIN' && (
+          <Select name='staff_group' label='สายงานเจ้าหน้าที่' required empty='เลือกสายงาน'
+            value={person?.staff_group ?? 'ALL'} options={Object.entries(staffGroups).map(([id,name]) => ({ id, name }))} />
+        )}
         <p className='subtle'>
           {role === 'ADMIN'
             ? 'เจ้าหน้าที่กองแผนงานสามารถรับผิดชอบระบบสารสนเทศและดำเนินการกับคำร้องที่ระบบมอบหมายให้ได้'

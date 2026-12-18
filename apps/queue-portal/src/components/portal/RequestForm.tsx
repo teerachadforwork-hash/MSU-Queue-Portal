@@ -5,6 +5,7 @@ import Link from 'next/link'
 
 import { TextField, Button, Alert } from '@mui/material'
 
+import { categoryGroups } from '@/domain/model'
 import { PostForm, Select } from './Forms'
 
 interface Choice {
@@ -15,6 +16,8 @@ interface Choice {
 export function RequestForm({
   services,
   categories,
+  email,
+  phone,
   attachmentNames,
   initial,
   formKey,
@@ -22,7 +25,9 @@ export function RequestForm({
   policy
 }: {
   services: (Choice & { scope: string; categories: string[] })[]
-  categories: Choice[]
+  categories: (Choice & { parent: string | null })[]
+  email: string
+  phone: string
   attachmentNames: string[]
   initial?: {
     id: string
@@ -47,11 +52,13 @@ export function RequestForm({
   const selected = services.find(s => s.id === service)
   const availableCategories = categories.filter(c => selected?.categories.includes(c.id))
   const currentCategory = initial?.service_id === service && availableCategories.find(c => c.id === initial.category_id)
+
   const defaultCategory = currentCategory
     ? currentCategory.id
     : availableCategories.length === 1
       ? availableCategories[0].id
       : ''
+
   const fileSlots = Math.max(0, 3 - attachmentNames.length)
   const extensions = policy.file_types.includes('jpg') ? [...policy.file_types, 'jpeg'] : policy.file_types
 
@@ -123,17 +130,29 @@ export function RequestForm({
               onChange={setService}
             />
           )}
-          <Select
+          <TextField
             key={service}
             id='request-category'
+            select
+            size='small'
             required
             name='category'
             label='ประเภทคำร้อง'
             disabled={!availableCategories.length}
-            empty={!selected ? 'เลือกระบบสารสนเทศก่อน' : 'เลือกประเภทคำร้อง'}
-            value={defaultCategory}
-            options={availableCategories}
-          />
+            defaultValue={defaultCategory}
+            slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+          >
+            <option value=''>{selected ? 'เลือกประเภทคำร้อง' : 'เลือกระบบสารสนเทศก่อน'}</option>
+            {Object.entries(categoryGroups).map(([group, label]) => {
+              const choices = availableCategories.filter(c => (c.parent ?? 'CG-GENERAL') === group)
+
+              return choices.length > 0 && (
+                <optgroup key={group} label={label}>
+                  {choices.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              )
+            })}
+          </TextField>
         </div>
         {selected?.scope && (
           <p className='service-scope'>
@@ -167,6 +186,15 @@ export function RequestForm({
           inputProps={{ maxLength: 5000 }}
           defaultValue={initial?.description}
         />
+      </fieldset>
+      <fieldset className='request-fields'>
+        <legend>ช่องทางติดต่อสำหรับคำร้องนี้</legend>
+        <div className='form-grid'>
+          <TextField required type='email' name='contact_email' label='อีเมล' autoComplete='email'
+            defaultValue={email} slotProps={{ htmlInput: { maxLength: 254 } }} />
+          <TextField required type='tel' name='contact_phone' label='เบอร์โทรศัพท์' autoComplete='tel'
+            defaultValue={phone} slotProps={{ htmlInput: { maxLength: 50 } }} />
+        </div>
       </fieldset>
       <fieldset className='request-fields'>
         <legend>เอกสารประกอบ (ถ้ามี)</legend>

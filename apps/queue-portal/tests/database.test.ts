@@ -63,6 +63,7 @@ return f
       [admin.id]
     )
     const staff = { ...admin, id: 'QA-STAFF' }
+
     await assert.rejects(
       manage(db, { ...staff, permissions: ['permissions'] }, 'permissions', form({ op: 'person', id: manager.id })),
       /สิทธิ์สูงกว่า/
@@ -73,6 +74,7 @@ return f
 
     const setSla = (previousSla: string, high: string, low: string) =>
       manage(db, manager, 'settings', form({ op: 'serviceSla', id: 'QA-S', previousSla, HIGH: high, LOW: low }))
+
     const readSla = async () => (await db.query("SELECT sla_hours FROM service WHERE id='QA-S'")).rows[0].sla_hours
 
     await setSla('{}', '4', '24')
@@ -103,20 +105,12 @@ return f
     pngBytes.fill(0x41, 8)
     f.append('files', new File([pngBytes], 'evidence.png', { type: 'image/png' }))
     const second = await submit(db, u, f)
-    const [attachment] = await rows<{ base64: string }>('SELECT base64 FROM attachment WHERE request_id=$1', [second], db)
+    const readBytes = async () => (await db.query('SELECT bytes FROM attachment WHERE request_id=$1', [second])).rows[0].bytes
 
-    assert.equal(attachment.base64, Buffer.from(pngBytes).toString('base64'))
-    assert.deepEqual(Buffer.from(attachment.base64, 'base64'), Buffer.from(pngBytes))
-    await db.query('ALTER TABLE attachment RENAME COLUMN base64 TO bytes')
-    await db.query("ALTER TABLE attachment ALTER COLUMN bytes TYPE bytea USING decode(bytes, 'base64')")
+    assert.deepEqual(await readBytes(), Buffer.from(pngBytes))
     await db.query(readFileSync('db/003-attachment-base64.sql', 'utf8'))
-    const [migratedAttachment] = await rows<{ base64: string }>(
-      'SELECT base64 FROM attachment WHERE request_id=$1',
-      [second],
-      db
-    )
-
-    assert.equal(migratedAttachment.base64, attachment.base64)
+    await db.query(readFileSync('db/004-attachment-bytes.sql', 'utf8'))
+    assert.deepEqual(await readBytes(), Buffer.from(pngBytes))
     const fetchOne = async (id: string) => (await one(u, 'personal', id, db))!
 
     assert.equal((await fetchOne(first)).position, 2)
@@ -203,9 +197,9 @@ return f
     const priorFiscal = fiscalPeriod(new Date()).year - 1
 
     await db.query(
-      `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline)
-       VALUES('QA-CARRY',gen_random_uuid(),$1,$2,'QA-S','C02','งานข้ามปีทดสอบ','รายละเอียด',now()-interval '120 days',$3,4,'LOW','PENDING',$4,$5,'G3',$6,$7,$8,now()+interval '8 hours')`,
-      [u.id, staff.id, priorFiscal, u.faculty, u.faculty_name, u.department, u.department_name, u.name]
+      `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline,contact_email,contact_phone,category_group)
+       VALUES('QA-CARRY',gen_random_uuid(),$1,$2,'QA-S','C02','งานข้ามปีทดสอบ','รายละเอียด',now()-interval '120 days',$3,4,'LOW','PENDING',$4,$5,'',$6,$7,$8,now()+interval '8 hours',$9,$10,'CG-TECH')`,
+      [u.id, staff.id, priorFiscal, u.faculty, u.faculty_name, u.department, u.department_name, u.name, u.email, u.phone]
     )
 
     const carry = await ticketList(manager, 'admin', 'queue', { carry: 'yes' }, false, db)
@@ -286,6 +280,90 @@ return f
     await assert.rejects(manage(db, manager, 'staff', form({ op: 'personDelete', id: 'QA-STAFF' })))
     await manage(db, manager, 'staff', form({ op: 'personDelete', id: 'QA-NEW-STAFF' }))
     assert.equal((await rows('SELECT id FROM directory WHERE id=$1', ['QA-NEW-STAFF'], db)).length, 0)
+
+    const mails = async (id: string, event: string) => (await db.query(
+      'SELECT recipient FROM email_outbox WHERE request_id=$1 AND event_type=$2 ORDER BY recipient', [id, event]
+    )).rows.map(row => row.recipient)
+
+    const recipients = [u.email, staff.email].sort()
+
+    assert.deepEqual(await mails(first, 'create'), recipients)
+
+    for (const status of ['ACCEPTED', 'IN_PROGRESS', 'COMPLETED']) {
+      const queued = await mails(first, status)
+
+      assert.deepEqual([...new Set(queued)], recipients)
+      assert.equal(queued.length, status === 'ACCEPTED' ? 2 : 4)
+    }
+
+    assert.deepEqual(await mails(second, 'OUT_OF_SCOPE'), recipients)
+    assert.deepEqual(await mails(third, 'CANCELLED'), recipients)
+    const tech = person('TEST-A02')
+
+    await manage(db, manager, 'staff', form({ id: tech.id, op: 'person', role: 'ADMIN', active: 'on', available: 'on', staff_group: 'TECH' }))
+    await manage(db, manager, 'staff', form({ id: staff.id, op: 'person', role: 'ADMIN', active: 'on', available: 'on', staff_group: 'GENERAL' }))
+    const categoryForm = { id: 'QA-C', kind: 'category', name: 'QA', active: 'on' }
+
+    await manage(db, manager, 'categories', form({ ...categoryForm, op: 'masterCreate', category_group: 'CG-GENERAL' }))
+    await db.query("UPDATE service SET categories=ARRAY['C02','QA-C'] WHERE id='QA-S'")
+    f.delete('original')
+    f.delete('files')
+    f.set('key', randomUUID())
+    f.set('contact_email', 'case@example.invalid')
+    f.set('contact_phone', '043-000-1234')
+    const routed = await submit(db, u, f)
+    const ticket = () => fetchOne(routed)
+
+    assert.equal((await ticket()).staff_id, tech.id)
+    assert.deepEqual(await mails(routed, 'create'), ['case@example.invalid', tech.email].sort())
+    assert.equal((await ticket()).contact_phone, '043-000-1234')
+    await change(u, 'personal', await ticket(), 'edit', {
+      category: 'QA-C', subject: 'QA', description: 'QA', contact_email: 'updated@example.invalid', contact_phone: '043-111-2222'
+    })
+    const edited = await ticket()
+
+    assert.equal(edited.category_group, 'CG-GENERAL')
+    assert.equal(edited.contact_phone, '043-111-2222')
+    assert.equal(edited.staff_id, staff.id)
+    assert.deepEqual(await mails(routed, 'transfer'), [staff.email, edited.contact_email].sort())
+    await manage(db, manager, 'categories', form({ ...categoryForm, op: 'master', category_group: 'CG-TECH' }))
+    assert.equal((await ticket()).category_group, 'CG-GENERAL')
+    await assert.rejects(change(tech, 'admin', edited, 'transfer', { target: 'group:TECH', note: 'QA' }))
+    await assert.rejects(change(staff, 'admin', edited, 'transfer', { target: 'staff:' + staff.id, note: 'QA' }))
+    await db.query('UPDATE directory SET available=false WHERE id=$1', [tech.id])
+    await assert.rejects(change(staff, 'admin', edited, 'transfer', { target: 'group:TECH', note: 'QA' }))
+    f.set('key', randomUUID())
+    assert.equal((await fetchOne(await submit(db, u, f))).staff_id, staff.id)
+    await db.query('UPDATE directory SET available=true WHERE id=$1', [tech.id])
+    // A dual-role primary must not outrank an available specialist in the requested transfer group.
+    await manage(db, manager, 'staff', form({ op: 'assignment', id: manager.id, service: 'QA-S', mode: 'primary' }))
+    await change(staff, 'admin', edited, 'transfer', { target: 'group:TECH', note: 'ส่งให้ฝ่ายเทคนิค' })
+    assert.equal((await ticket()).staff_id, tech.id)
+    assert.equal((await ticket()).category_group, 'CG-TECH')
+    assert.equal((await ticket()).status, edited.status)
+    assert.equal((await ticket()).deadline.getTime(), edited.deadline.getTime())
+    assert.equal(await one(staff, 'admin', routed, db), undefined)
+    assert.equal((await mails(routed, 'transfer')).length, 4)
+    const event = (await db.query("SELECT * FROM event WHERE request_id=$1 AND action='transfer' ORDER BY seq DESC LIMIT 1", [routed])).rows[0]
+
+    assert.equal(event.actor, staff.id)
+    assert.equal(event.detail, staff.id + ' → ' + tech.id + ' · ส่งให้ฝ่ายเทคนิค')
+    await change(tech, 'admin', await ticket(), 'transfer', { target: 'group:GENERAL', note: 'ส่งกลับ' })
+    assert.equal((await ticket()).staff_id, staff.id)
+    assert.equal((await ticket()).category_group, 'CG-GENERAL')
+    await db.query('UPDATE directory SET available=false WHERE id=$1', [tech.id])
+    await change(staff, 'admin', await ticket(), 'transfer', { target: 'group:TECH', note: 'ส่งให้ผู้รับได้ทั้งสองสายงาน' })
+    assert.equal((await ticket()).staff_id, manager.id)
+    assert.equal((await ticket()).category_group, 'CG-TECH')
+    await change(manager, 'admin', await ticket(), 'transfer', { target: 'staff:' + staff.id, note: 'ส่งกลับผู้แจ้งผล' })
+    await db.query(
+      "UPDATE request SET status='CANCELLED',finished=now() WHERE staff_id=$1 AND status='PENDING' AND id<>$2",
+      [staff.id, routed]
+    )
+    await change(staff, 'admin', await ticket(), 'ACCEPTED')
+    await change(staff, 'admin', await ticket(), 'OUT_OF_SCOPE', { note: 'รับแล้วพบว่าอยู่นอกขอบเขตบริการ' })
+    assert.equal((await ticket()).status, 'OUT_OF_SCOPE')
+    assert.deepEqual(await mails(routed, 'OUT_OF_SCOPE'), [staff.email, 'updated@example.invalid'].sort())
   } finally {
     await db.query('ROLLBACK')
     db.release()

@@ -89,11 +89,18 @@ try {
   await user.getByRole('button', { name: 'เปิดเมนูหลัก' }).waitFor()
   await user.getByLabel('หัวข้อคำร้อง').fill('แก้ไขข้อมูลคำร้องทดสอบ')
   await user.getByRole('button', { name: 'บันทึกการแก้ไข', exact: true }).click()
-  await user.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click()
+  await Promise.all([
+    user.waitForURL(/\/requests\/REQ-[^/]+\?saved=1/),
+    user.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click()
+  ])
+  await user.waitForLoadState('networkidle')
   await user.getByRole('heading', { name: 'แก้ไขข้อมูลคำร้องทดสอบ' }).waitFor()
   assert.equal(await user.getByText('เจ้าหน้าที่ผู้รับผิดชอบ', { exact: true }).count(), 0)
   await user.getByRole('button', { name: 'ยกเลิกคำร้อง', exact: true }).click()
-  await user.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click()
+  await Promise.all([
+    user.waitForURL(/\/requests\/REQ-[^/]+\?saved=1/),
+    user.getByRole('dialog').getByRole('button', { name: 'ยืนยัน', exact: true }).click()
+  ])
   await user.locator('.personal-status-line').getByText('ยกเลิกคำร้อง', { exact: true }).waitFor()
   await screen(user, '/history?q=' + id, 'ประวัติคำร้อง')
   await screen(user, '/requests?q=absent-scoped-query', 'ติดตามคำร้อง')

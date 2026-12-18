@@ -2,9 +2,17 @@ import { randomUUID } from 'node:crypto'
 
 import { log, rows } from './db'
 import type { DB } from './db'
-import { check, classifyPriority, fiscalPeriod, transitions, allowed } from '../domain/model'
-import type { Person, Service, Status } from '../domain/model'
-import { one, policy } from './query'
+import {
+  allowed,
+  categoryGroupForStaff,
+  check,
+  classifyPriority,
+  fiscalPeriod,
+  statuses,
+  transitions
+} from '../domain/model'
+import type { CategoryGroup, Person, Service, Status } from '../domain/model'
+import { availableAssignees, one, policy } from './query'
 import type { View } from './query'
 
 // Preserve the remaining working time, or the lateness already accrued, when a pause ends.
@@ -75,14 +83,48 @@ async function attach(db: DB, form: FormData, id: string) {
           .endsWith('.' + ext),
       'ชนิดไฟล์หรือเนื้อหาไฟล์แนบไม่ถูกต้อง'
     )
-    await db.query('INSERT INTO attachment(id,request_id,name,mime,base64) VALUES($1,$2,$3,$4,$5)', [
+    await db.query('INSERT INTO attachment(id,request_id,name,mime,bytes) VALUES($1,$2,$3,$4,$5)', [
       randomUUID(),
       id,
       file.name.replace(/[\\/\r\n\u0000]/g, '_').slice(-160),
       ext === 'pdf' ? 'application/pdf' : 'image/' + (ext === 'jpg' ? 'jpeg' : ext),
-      bytes.toString('base64')
+      bytes
     ])
   }
+}
+
+function contactFields(form: FormData, email: string, phone: string) {
+  const contactEmail = form.has('contact_email') ? required(form, 'contact_email', 254) : email
+  const contactPhone = form.has('contact_phone') ? required(form, 'contact_phone', 50) : phone
+
+  check(/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(contactEmail), 'กรุณาระบุอีเมลสำหรับติดต่อหนึ่งที่อยู่')
+  check(contactPhone.length <= 50 && /\d{2}/.test(contactPhone) &&
+    /^[+\d(][\d\s()+.-]*(?:(?:ต่อ|ext\.?|x)\s*\d+)?$/i.test(contactPhone), 'กรุณาระบุเบอร์โทรศัพท์สำหรับติดต่อ')
+
+  return { contactEmail, contactPhone }
+}
+
+type MailEvent = 'create' | 'transfer' | Status
+
+async function queueEmail(db: DB, id: string, event: MailEvent) {
+  const label = event === 'create' ? 'ได้รับคำร้องใหม่' : event === 'transfer' ? 'ส่งต่อคำร้อง' :
+    event === 'OUT_OF_SCOPE' ? 'ส่งคืนคำร้อง' : statuses[event]
+
+  await db.query(
+    `INSERT INTO email_outbox(request_id,recipient,event_type,subject,body_text)
+     SELECT r.id,mail.recipient,$2,'[MSU-ReQuest] ' || r.id || ' · ' || $3,
+       concat_ws(chr(10),$3 || ' · ' || r.id,r.subject)
+     FROM request r JOIN directory d ON d.id=r.staff_id JOIN directory owner ON owner.id=r.owner_id
+     CROSS JOIN LATERAL (SELECT DISTINCT ON (lower(addr)) addr AS recipient
+       FROM unnest(ARRAY[coalesce(nullif(r.contact_email,''),owner.email),d.email]) addr
+       WHERE btrim(addr)<>'' ORDER BY lower(addr),addr) mail WHERE r.id=$1`,
+    [id, event, label]
+  )
+}
+
+async function recordTransfer(db: DB, actor: string, id: string, previous: string, next: string, reason: string) {
+  await log(db, actor, 'transfer', previous + ' → ' + next + ' · ' + reason, id)
+  await queueEmail(db, id, 'transfer')
 }
 
 export async function submit(db: DB, p: Person, form: FormData) {
@@ -103,21 +145,17 @@ export async function submit(db: DB, p: Person, form: FormData) {
     subject = required(form, 'subject', 200),
     description = required(form, 'description')
 
-  const [s] = await rows<Service>(
-    "SELECT s.* FROM service s JOIN master c ON c.id=$2 AND c.kind='category' AND c.active WHERE s.id=$1 AND s.active AND $2=ANY(s.categories)",
+  const { contactEmail, contactPhone } = contactFields(form, p.email, p.phone)
+
+  const [s] = await rows<Service & { category_group: CategoryGroup }>(
+    "SELECT s.*,coalesce(c.parent,'CG-GENERAL') category_group FROM service s JOIN master c ON c.id=$2 AND c.kind='category' AND c.active WHERE s.id=$1 AND s.active AND $2=ANY(s.categories)",
     [serviceId, category],
     db
   )
 
   check(s, 'ระบบหรือประเภทคำร้องนี้ปิดรับคำร้องแล้ว')
 
-  const [assigned] = await rows<{ staff: string }>(
-    `SELECT a.staff FROM assignment a JOIN directory d ON d.id=a.staff CROSS JOIN portal_policy p
- WHERE a.service=$1 AND d.role='ADMIN' AND d.active AND d.available ORDER BY (a.primary_staff AND p.prefer_primary) DESC,
- (SELECT count(*) FROM request WHERE staff_id=a.staff AND status IN ('PENDING','ACCEPTED','IN_PROGRESS')),a.staff LIMIT 1`,
-    [s.id],
-    db
-  )
+  const [assigned] = await availableAssignees(s.id, s.category_group, null, db)
 
   check(assigned, 'ยังไม่มีเจ้าหน้าที่พร้อมรับคำร้องของระบบนี้')
   const original = form.get('original')?.toString() || null
@@ -133,13 +171,13 @@ export async function submit(db: DB, p: Person, form: FormData) {
 
   // Existing databases require a non-null value in the retired faculty_group column.
   await db.query(
-    `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline,original)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING',$13,$14,'',$15,$16,$17,work_deadline($9,$18),$19)`,
+    `INSERT INTO request(id,form_key,owner_id,staff_id,service_id,category_id,subject,description,entered,fiscal,quarter,priority,status,faculty,faculty_name,faculty_group,department,department_name,requester,deadline,original,contact_email,contact_phone,category_group)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'PENDING',$13,$14,'',$15,$16,$17,work_deadline($9,$18),$19,$20,$21,$22)`,
     [
       id,
       key,
       p.id,
-      assigned.staff,
+      assigned.id,
       s.id,
       category,
       subject,
@@ -154,12 +192,16 @@ export async function submit(db: DB, p: Person, form: FormData) {
       p.department_name,
       p.name,
       s.sla_hours[priority] ?? (await policy(db)).sla_hours[priority],
-      original
+      original,
+      contactEmail,
+      contactPhone,
+      s.category_group
     ]
   )
   await attach(db, form, id)
   await log(db, p.id, 'create', '', id, 'PENDING')
-  await log(db, 'system', 'assign', assigned.staff, id)
+  await log(db, 'system', 'assign', assigned.id, id)
+  await queueEmail(db, id, 'create')
   await recordQueue(db)
   
 return id
@@ -187,8 +229,10 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
         description = required(form, 'description'),
         category = required(form, 'category', 100)
 
-      const [s] = await rows<Service>(
-        "SELECT s.* FROM service s JOIN master c ON c.id=$2 AND c.kind='category' AND c.active WHERE s.id=$1 AND $2=ANY(categories)",
+      const { contactEmail, contactPhone } = contactFields(form, r.contact_email || p.email, r.contact_phone || p.phone)
+
+      const [s] = await rows<Service & { category_group: CategoryGroup }>(
+        "SELECT s.*,coalesce(c.parent,'CG-GENERAL') category_group FROM service s JOIN master c ON c.id=$2 AND c.kind='category' AND c.active WHERE s.id=$1 AND $2=ANY(categories)",
         [r.service_id, category],
         db
       )
@@ -196,16 +240,27 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
       check(s, 'ประเภทคำร้องไม่ถูกต้อง')
 
       const priority = classifyPriority(subject, description)
+      const group = category === r.category_id ? r.category_group : s.category_group
+      let staffId = r.staff_id
+
+      if (group !== r.category_group) {
+        const [assigned] = await availableAssignees(s.id, group, null, db)
+
+        check(assigned, 'ยังไม่มีเจ้าหน้าที่พร้อมรับคำร้องของระบบนี้')
+        staffId = assigned.id
+      }
 
       await change(
-        'subject=$2,description=$3,priority=$4,category_id=$5,deadline=work_deadline(entered,$6)',
+        'subject=$2,description=$3,priority=$4,category_id=$5,deadline=work_deadline(entered,$6),contact_email=$7,contact_phone=$8,category_group=$9,staff_id=$10',
         subject,
         description,
         priority,
         category,
-        s.sla_hours[priority] ?? (await policy(db)).sla_hours[priority]
+        s.sla_hours[priority] ?? (await policy(db)).sla_hours[priority],
+        contactEmail, contactPhone, group, staffId
       )
       await attach(db, form, id)
+      if (staffId !== r.staff_id) await recordTransfer(db, 'system', id, r.staff_id, staffId, 'เปลี่ยนกลุ่มประเภทคำร้อง')
     } else if (action === 'ack') {
       check(r.status === 'COMPLETED' && !r.acknowledged, 'ไม่สามารถยืนยันผลได้')
       await change('acknowledged=now()')
@@ -234,7 +289,21 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
       else await change('status=$2,finished=NULL,finish_fiscal=NULL,resolution=NULL,acknowledged=NULL', action)
     } else {
       check(active, 'งานนี้สิ้นสุดการติดตามแล้ว')
-      if (action === 'verify') {
+      if (action === 'transfer') {
+        check(note, 'กรุณาระบุเหตุผลในการส่งต่อ')
+        const target = required(form, 'target', 110)
+        const groupTarget = target === 'group:TECH' ? 'TECH' : target === 'group:GENERAL' ? 'GENERAL' : null
+        const group = groupTarget ? categoryGroupForStaff(groupTarget, r.category_group) : r.category_group
+        const candidates = await availableAssignees(r.service_id, group, r.staff_id, db, true)
+
+        const next = groupTarget
+          ? candidates.find(d => d.staff_group === groupTarget || d.staff_group === 'ALL')
+          : candidates.find(d => target === 'staff:' + d.id)
+
+        check(next, 'ไม่พบเจ้าหน้าที่ปลายทางที่พร้อมรับคำร้องในระบบนี้')
+        await change('staff_id=$2,category_group=$3', next.id, categoryGroupForStaff(next.staff_group, group))
+        await recordTransfer(db, p.id, id, r.staff_id, next.id, note)
+      } else if (action === 'verify') {
         check(r.status === 'PENDING', 'ตรวจสอบได้เฉพาะก่อนรับเรื่อง')
         await change('follow_result=follow_result')
       } else if (action === 'note') {
@@ -270,6 +339,9 @@ export async function updateTicket(db: DB, p: Person, view: View, id: string, fo
     }
   }
 
-  await log(db, p.id, action, note, id, Object.hasOwn(transitions, action) ? action : null)
+  const status = Object.hasOwn(statuses, action) ? action as Status : null
+
+  if (action !== 'transfer') await log(db, p.id, action, note, id, status)
+  if (status) await queueEmail(db, id, status)
   await recordQueue(db)
 }

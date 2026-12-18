@@ -18,7 +18,7 @@ import '@/app/portal.css'
 import '@assets/iconify-icons/generated-icons.css'
 
 export const metadata = {
-  title: 'MSU Queue · กองแผนงาน มหาวิทยาลัยมหาสารคาม',
+  title: 'MSU-ReQuest · กองแผนงาน มหาวิทยาลัยมหาสารคาม',
   description: 'ระบบบริหารคำร้องและติดตามคิวงานบริการสารสนเทศ'
 }
 

@@ -1,6 +1,14 @@
+import { notFound } from 'next/navigation'
+
 import Listing from '@/components/portal/Listing'
-import { cleanSearch } from '@/server/query'
+import { adminAreas, cleanSearch } from '@/server/query'
 import type { Search } from '@/server/query'
+
+export const dynamicParams = false
+
+export function generateStaticParams() {
+  return adminAreas.filter(area => area !== 'requests').map(area => ({ area }))
+}
 
 export default async function Page({
   searchParams,
@@ -9,5 +17,9 @@ export default async function Page({
   searchParams: Promise<Search>
   params: Promise<{ area: string }>
 }) {
-  return <Listing view='admin' area={(await params).area} params={cleanSearch(await searchParams)} />
+  const { area } = await params
+
+  if (!adminAreas.includes(area)) notFound()
+
+  return <Listing view='admin' area={area} params={cleanSearch(await searchParams)} />
 }

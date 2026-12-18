@@ -168,6 +168,7 @@ export function buildReportCharts(data: ReportData, filters: Filters): ChartSect
       charts: [
         dimension('status', 'คำร้องตามสถานะ', 'donut'),
         dimension('priority', 'คำร้องตามความสำคัญ', 'donut'),
+        dimension('category_group', 'คำร้องตามกลุ่มประเภทคำร้อง'),
         { ...dimension('category', 'คำร้องตามประเภท'), width: 12 }
       ]
     },
